@@ -1,0 +1,80 @@
+/* Loading, Error and Empty States */
+
+.state-panel {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+
+  padding: 3rem 1.5rem;
+  text-align: center;
+}
+
+.state-panel h2 {
+  margin: 0 0 0.75rem;
+  font-size: 1.2rem;
+}
+
+.state-panel p {
+  color: var(--color-text-secondary);
+  margin: 0 0 1rem;
+}
+
+.state-panel button,
+.state-panel a {
+  margin-top: 0.5rem;
+}
+
+
+/* State Icons */
+
+.state-icon {
+  display: block;
+  margin: 0 auto 1rem;
+  color: var(--color-text-secondary);
+}
+
+
+/* Loading State */
+
+.state-loading .state-icon {
+  color: var(--color-primary);
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+
+/* Error State */
+
+.state-error h2,
+.state-error .state-icon {
+  color: var(--color-error);
+}
+
+
+/* Reduced Motion */
+
+@media (prefers-reduced-motion: reduce) {
+  .state-loading .state-icon {
+    animation: none;
+  }
+}
+
+
+@media (max-width: 767px) {
+  .state-panel {
+    padding: 2rem 1rem;
+  }
+
+  .state-panel h2 {
+    font-size: 1.1rem;
+  }
+}

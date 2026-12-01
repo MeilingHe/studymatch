@@ -1,0 +1,124 @@
+/* Comparison Page */
+
+.compare-page {
+  max-width: var(--max-width);
+  margin: 0 auto;
+}
+
+.comparison-results {
+  margin-top: 1.5rem;
+  min-width: 0;
+}
+
+
+/* Comparison Table Wrapper */
+
+.comparison-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+}
+
+.comparison-table-wrapper:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+
+/* Comparison Table */
+
+.comparison-table {
+  width: 100%;
+  min-width: 650px;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+.comparison-table th,
+.comparison-table td {
+  padding: 1rem;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+
+/* Table Header */
+
+.comparison-table thead th {
+  background-color: #eff6ff;
+  color: var(--color-text);
+  font-weight: 600;
+}
+
+.comparison-table thead th:first-child {
+  width: 180px;
+}
+
+
+/* Table Body */
+
+.comparison-table tbody th {
+  background-color: var(--color-background);
+  color: var(--color-text-secondary);
+  font-weight: 600;
+}
+
+.comparison-table tbody tr:nth-child(even) td {
+  background-color: var(--color-background);
+}
+
+.comparison-table tbody td {
+  color: var(--color-text);
+}
+
+
+/* Table Footer */
+
+.comparison-table tfoot td {
+  background-color: var(--color-surface);
+  border-bottom: none;
+  padding: 1.25rem 1rem;
+}
+
+.comparison-detail-button {
+  font-size: 0.9rem;
+}
+
+.comparison-detail-button svg {
+  flex-shrink: 0;
+}
+
+
+@media (max-width: 1023px) {
+  .comparison-table th,
+  .comparison-table td {
+    padding: 0.85rem;
+  }
+}
+
+
+@media (max-width: 767px) {
+  .compare-page {
+    padding: 1rem;
+  }
+
+  .comparison-results {
+    margin-top: 1rem;
+  }
+
+  .comparison-table th,
+  .comparison-table td {
+    padding: 0.75rem;
+    font-size: 0.9rem;
+  }
+
+  .comparison-detail-button {
+    font-size: 0.85rem;
+    padding: 0.5rem 0.75rem;
+  }
+}

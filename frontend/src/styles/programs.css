@@ -1,0 +1,303 @@
+/* Program List Page */
+
+.programs-layout {
+  display: grid;
+  grid-template-columns: 300px minmax(0, 1fr);
+  gap: 1.25rem;
+  align-items: start;
+}
+
+.filters-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  padding: 1.25rem;
+}
+
+.filters-panel h2 {
+  font-size: 1.25rem;
+  margin: 0 0 1rem;
+}
+
+
+/* Program Filters */
+
+.program-filters {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.filter-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin-bottom: 1rem;
+}
+
+.filter-field label {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--color-text);
+}
+
+.filter-field input,
+.filter-field select {
+  width: 100%;
+  min-width: 0;
+  padding: 0.7rem;
+
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-small);
+
+  color: var(--color-text);
+  font-size: 0.95rem;
+
+  transition: border-color 0.2s ease;
+}
+
+.filter-field input:hover,
+.filter-field select:hover {
+  border-color: var(--color-text-secondary);
+}
+
+.filter-field input:focus,
+.filter-field select:focus {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 1px;
+}
+
+.filter-field input::placeholder {
+  color: var(--color-text-secondary);
+}
+
+.filter-field select {
+  cursor: pointer;
+}
+
+
+/* Search Input */
+
+.filter-search {
+  position: relative;
+}
+
+.filter-search-icon {
+  position: absolute;
+  left: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-text-secondary);
+  pointer-events: none;
+}
+
+.filter-search input {
+  padding-left: 2.5rem;
+}
+
+
+/* Filter Buttons */
+
+.filter-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.filter-actions button {
+  width: 100%;
+}
+
+.programs-results {
+  min-width: 0;
+}
+
+.result-count {
+  color: var(--color-text-secondary);
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+}
+
+
+/* Comparison Controls */
+
+.comparison-panel {
+  background-color: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  padding: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.comparison-panel p {
+  margin: 0 0 0.75rem;
+  font-weight: 500;
+}
+
+.comparison-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+}
+
+
+
+/* Program Cards */
+
+.program-list {
+  display: grid;
+  gap: 1rem;
+}
+
+.program-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+  padding: 1.5rem;
+
+  transition:
+    border-color 0.2s,
+    box-shadow 0.2s;
+}
+
+.program-card:hover {
+  box-shadow: var(--shadow-small);
+}
+
+.program-card.selected {
+  border-color: var(--color-primary);
+  box-shadow: 0 0 0 1px var(--color-primary);
+}
+
+.program-card h2 {
+  font-size: 1.2rem;
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.program-card-university {
+  color: var(--color-text-secondary);
+  font-size: 1rem;
+  margin: 0 0 0.75rem;
+}
+
+
+/* Program Tags */
+
+.program-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.program-tag {
+  background: #f1f5f9;
+  color: #334155;
+  padding: 0.3rem 0.6rem;
+  border-radius: var(--radius-small);
+  font-size: 0.85rem;
+}
+
+.language-tag {
+  background: #eff6ff;
+  color: var(--color-primary-hover);
+}
+
+
+/* Program Card Actions */
+
+.program-card-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+
+  margin-top: 1.25rem;
+  padding-top: 1.25rem;
+  border-top: 1px solid var(--color-border);
+}
+
+
+/* Comparison Checkbox */
+
+.compare-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  cursor: pointer;
+  font-size: 0.95rem;
+}
+
+.compare-checkbox input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  accent-color: var(--color-primary);
+  cursor: pointer;
+}
+
+.compare-checkbox input:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+
+/* View Details Link */
+
+.program-card-actions a {
+  text-decoration: none;
+  font-weight: 500;
+}
+
+.program-details-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--color-primary);
+}
+
+.program-details-link:hover {
+  color: var(--color-primary-hover);
+  text-decoration: underline;
+}
+
+
+@media (max-width: 1023px) {
+  .programs-layout {
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .filters-panel {
+    padding: 1rem;
+  }
+
+  .program-card {
+    padding: 1.25rem;
+  }
+}
+
+
+@media (max-width: 767px) {
+  .programs-page {
+    padding: 1rem;
+  }
+
+  .programs-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1rem;
+  }
+
+  .filters-panel {
+    padding: 1rem;
+  }
+
+
+
+  .program-card {
+    padding: 1rem;
+  }
+}

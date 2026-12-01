@@ -1,0 +1,132 @@
+/* Program Detail Page */
+
+.program-detail {
+  max-width: 900px;
+  margin: 0 auto;
+}
+
+
+/* Program Detail Heading */
+
+.detail-heading {
+  margin-bottom: 1.5rem;
+}
+
+.detail-heading h1 {
+  font-size: 2rem;
+  margin: 0 0 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.program-university {
+  color: var(--color-text-secondary);
+  font-size: 1.1rem;
+  margin: 0;
+}
+
+
+/* Detail Sections */
+
+.detail-section {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-medium);
+
+  padding: 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.detail-section h2 {
+  margin: 0 0 1rem;
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+
+/* Program Information Grid */
+
+.program-details {
+  display: grid;
+  grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  margin: 0;
+}
+
+.program-details dt,
+.program-details dd {
+  padding: 0.8rem 0.5rem;
+  border-bottom: 1px solid var(--color-border);
+  overflow-wrap: anywhere;
+}
+
+.program-details dt {
+  color: var(--color-text-secondary);
+  font-weight: 500;
+}
+
+.program-details dd {
+  margin: 0;
+  color: var(--color-text);
+}
+
+.program-details dt:last-of-type,
+.program-details dd:last-of-type {
+  border-bottom: none;
+}
+
+
+/* Source Information */
+
+.detail-section p {
+  margin: 0.75rem 0 0;
+}
+
+.source-unavailable {
+  color: var(--color-text-secondary);
+}
+
+
+@media (max-width: 767px) {
+  .program-detail {
+    padding: 1rem;
+  }
+
+  .detail-heading h1 {
+    font-size: 1.6rem;
+  }
+
+  .program-university {
+    font-size: 1rem;
+  }
+
+  .detail-section {
+    padding: 1rem;
+    margin-top: 1rem;
+  }
+
+  .program-details {
+    grid-template-columns: minmax(0, 40%) minmax(0, 1fr);
+  }
+
+  .program-details dt,
+  .program-details dd {
+    padding: 0.65rem 0.25rem;
+    font-size: 0.9rem;
+  }
+}
+
+
+@media (max-width: 480px) {
+  .program-details {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .program-details dt {
+    border-bottom: none;
+    padding-bottom: 0.15rem;
+  }
+
+  .program-details dd {
+    padding-top: 0.15rem;
+    padding-bottom: 0.75rem;
+  }
+}
