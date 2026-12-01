@@ -23,6 +23,24 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 - REST API with interactive Swagger documentation.
 - Automated backend, frontend and end-to-end testing.
 
+## Screenshots
+
+### Home Page
+
+![Home Page](docs/screenshots/home.png)
+
+### Program List
+
+![Program List](docs/screenshots/program-list.png)
+
+### Program Detail
+
+![Program Detail](docs/screenshots/program-detail.png)
+
+### Program Comparison
+
+![Program Comparison](docs/screenshots/comparison.png)
+
 ## Technology Stack
 
 | Layer | Technologies |
