@@ -107,37 +107,143 @@ Source URLs and last-checked timestamps are stored to support data transparency 
 ### Prerequisites
 
 - Python 3.13
-- Node.js
-- npm
+- Node.js and npm
 - Docker and Docker Compose
 - Git
 
-The application runs locally and does not require public deployment.
+### 1. Clone the repository
 
-### Backend Setup
+```bash
+git clone https://github.com/MeilingHe/studymatch.git
+cd studymatch
+```
 
-Clone the repository, create a Python virtual environment and install the backend dependencies.
+### 2. Create a Python virtual environment
 
-Configure the required environment variables using the provided `.env.example` file.
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+```
 
-Start PostgreSQL using Docker Compose, initialize the database schema and populate the program dataset using the data pipeline.
+### 3. Install backend dependencies
 
-Start the FastAPI application using Uvicorn.
+```bash
+python -m pip install -r requirements.txt
+python -m pip install -e .
+```
 
-### Frontend Setup
+### 4. Configure environment variables
 
-Navigate to the `frontend/` directory, install the dependencies and configure the frontend environment variables using `frontend/.env.example`.
+```bash
+cp src/studymatch/.env.example src/studymatch/.env
+cp frontend/.env.example frontend/.env
+```
 
-Start the frontend development server.
+Configure the PostgreSQL credentials in
+`src/studymatch/.env`.
+
+Ensure that `DATABASE_URL` matches the PostgreSQL
+username, password, database name and port.
+
+The frontend API base URL should be:
+
+```dotenv
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+### 5. Start PostgreSQL
+
+```bash
+docker compose --env-file src/studymatch/.env up -d
+```
+
+### 6. Initialize the database
+
+```bash
+python -m studymatch.db.init_db
+```
+
+### 7. Populate the database
+
+```bash
+python -m studymatch.pipeline.uni_stuttgart
+python -m studymatch.pipeline.tum
+python -m studymatch.pipeline.tu_dresden
+python -m studymatch.pipeline.tu_darmstadt
+python -m studymatch.pipeline.tu_braunschweig
+python -m studymatch.pipeline.tu_berlin
+python -m studymatch.pipeline.rwth_aachen
+python -m studymatch.pipeline.luh
+python -m studymatch.pipeline.kit
+```
+
+The initial dataset contains nine universities
+and 18 master's programs.
+
+### 8. Start the backend
+
+```bash
+python -m uvicorn studymatch.main:app --reload
+```
+
+Swagger UI: http://localhost:8000/docs
+
+### 9. Start the frontend
+
+Open a separate terminal:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend: http://localhost:5173
+
+### 10. Run automated tests
+
+Backend tests, from the project root:
+
+```bash
+python -m pytest -v
+```
+
+Frontend tests, from the frontend directory:
+
+```bash
+npm run test:run
+```
+
+End-to-end tests:
+
+```bash
+npx playwright install chromium firefox webkit
+npm run test:e2e
+```
+
+Ensure that the backend and frontend servers are
+running as required by the Playwright configuration.
+
+### 11. Production build
+
+```bash
+npm run lint
+npm run build
+npm run preview
+```
+
+Production preview: http://localhost:4173
 
 ### Local Services
 
-| Service | URL |
+| Service | Address |
 |---|---|
-| Frontend | http://localhost:5173 |
-| Backend | http://localhost:8000 |
+| PostgreSQL | localhost:5432 |
+| FastAPI | http://localhost:8000 |
 | Swagger UI | http://localhost:8000/docs |
-| Production Preview | http://localhost:4173 |
+| React development server | http://localhost:5173 |
+| Production preview | http://localhost:4173 |
+
 
 ## API Documentation
 

@@ -49,11 +49,27 @@ test('user can open program details', async ({ page }) => {
 
 // E2E-DETAIL-02: Official program link
 test('program details contain the official source link', async ({ page }) => {
-  await page.goto('/programs/8')
+  await page.goto('/programs')
+
+  const programCard = page.getByRole('article').filter({
+    has: page.getByRole('heading', {
+      name: 'Computational and Data Science',
+      exact: true,
+    }),
+  })
+
+  await expect(programCard).toBeVisible()
+
+  await programCard.getByRole('link', {
+    name: /view details/i,
+  }).click()
+
+  await expect(page).toHaveURL(/\/programs\/\d+$/)
 
   await expect(
     page.getByRole('heading', {
       name: 'Computational and Data Science',
+      exact: true,
       level: 1,
     }),
   ).toBeVisible()
@@ -76,7 +92,17 @@ test('program details contain the official source link', async ({ page }) => {
 
 // E2E-DETAIL-03: Back navigation
 test('user can return to the program list', async ({ page }) => {
-  await page.goto('/programs/8')
+  await page.goto('/programs')
+
+  const firstCard = page.getByRole('article').first()
+
+  await expect(firstCard).toBeVisible()
+
+  await firstCard.getByRole('link', {
+    name: /view details/i,
+  }).click()
+
+  await expect(page).toHaveURL(/\/programs\/\d+$/)
 
   await page.getByRole('link', {
     name: 'Back to programs',
