@@ -22,6 +22,7 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 - Loading, error and empty states.
 - REST API with interactive Swagger documentation.
 - Automated backend, frontend and end-to-end testing.
+- Full-stack Docker Compose setup with automatic database initialization.
 
 ## Screenshots
 
@@ -46,13 +47,13 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 | Layer | Technologies |
 |---|---|
 | Data Pipeline | Python, Requests, BeautifulSoup |
-| Database | PostgreSQL, SQLAlchemy |
+| Database | PostgreSQL 17, SQLAlchemy, Psycopg 3 |
 | Backend | FastAPI, Pydantic, Uvicorn |
-| Frontend | React, TypeScript, Vite, CSS |
+| Frontend | React, TypeScript, Vite, React Router, CSS |
 | Backend Testing | Pytest |
 | Frontend Testing | Vitest, React Testing Library, MSW |
 | End-to-End Testing | Playwright |
-| Infrastructure | Docker, Docker Compose |
+| Infrastructure | Docker, Docker Compose, Nginx |
 | Version Control | Git, GitHub |
 
 ## System Architecture
@@ -65,6 +66,19 @@ The application consists of the following layers:
 4. Frontend — allows users to search, filter, inspect and compare programs.
 
 Official university websites → Python data pipeline → PostgreSQL → FastAPI REST API → React frontend
+
+In the Docker setup, Nginx serves the compiled React application and proxies `/api/` requests to FastAPI without rewriting the `/api/v1` prefix.
+
+```mermaid
+flowchart LR
+    Browser -->|localhost:8080| Nginx[React / Nginx]
+    Nginx -->|/api/v1| API[FastAPI / Uvicorn]
+    API --> DB[(PostgreSQL 17)]
+    Pipeline[Python data pipeline] --> DB
+    Seed[01-init.sql] -. first initialization .-> DB
+```
+
+The `db`, `backend` and `frontend` services share a Compose network. PostgreSQL and FastAPI have health checks that control service startup order. The database uses a persistent named volume.
 
 ## Database and Data Sources
 
@@ -98,74 +112,178 @@ Source URLs and last-checked timestamps are stored to support data transparency 
 | `frontend/e2e/` | Playwright end-to-end tests |
 | `tests/` | Backend and pipeline tests |
 | `data/raw/` | Raw website data |
-| `docker-compose.yml` | PostgreSQL container configuration |
+| `Dockerfile` | Backend container image (Python 3.13) |
+| `frontend/Dockerfile` | Multi-stage frontend build (Node.js 24 and Nginx) |
+| `frontend/nginx.conf` | Static frontend serving, SPA routing and API reverse proxy |
+| `frontend/playwright.config.ts` | Local and Docker E2E configuration |
+| `docker/postgres/init/01-init.sql` | Initial database schema and seed dataset |
+| `docker-compose.yml` | Full-stack service and volume configuration |
+| `.env.example` | Root Docker Compose environment template |
 | `pyproject.toml` | Python project configuration |
 | `requirements.txt` | Python dependencies |
 
 ## Installation and Setup
 
-### Prerequisites
-
-- Python 3.13
-- Node.js and npm
-- Docker and Docker Compose
-- Git
-
-### 1. Clone the repository
+### Clone the repository
 
 ```bash
 git clone https://github.com/MeilingHe/studymatch.git
 cd studymatch
 ```
 
-### 2. Create a Python virtual environment
+## Running StudyMatch with Docker (Recommended)
+
+The complete application runs using three containerized services:
+
+- `frontend`: React production build served by Nginx.
+- `backend`: FastAPI served by Uvicorn.
+- `db`: PostgreSQL 17 with persistent storage.
+
+### Prerequisites
+
+- Git
+- Docker and Docker Compose
+
+Python and Node.js do not need to be installed locally to run the Dockerized application.
+
+### 1. Configure the environment
+
+From the repository root:
+
+```bash
+cp .env.example .env
+```
+
+For a new installation, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in the root `.env`. Use URL-safe local development credentials, since Compose constructs the SQLAlchemy connection URL from these values. The default published backend and frontend ports are 8000 and 8080.
+
+For an existing database volume, retain the credentials used when that volume was initialized. Changing `.env` does not change existing database roles or passwords. Keep real `.env` files out of version control.
+
+### 2. Build and start the application
+
+```bash
+docker compose up --build -d
+docker compose ps
+```
+
+On first startup with an empty database volume, PostgreSQL automatically executes `docker/postgres/init/01-init.sql`. This creates the tables and imports the sample dataset of nine TU9 universities and 18 master's programs. No separate database initialization or scraper commands are required.
+
+Existing initialized volumes are reused; the initialization script is not executed again.
+
+### 3. Access the application
+
+| Service | Default address |
+|---|---|
+| Frontend | http://localhost:8080 |
+| FastAPI backend | http://localhost:8000 |
+| Swagger UI | http://localhost:8000/docs |
+| Programs API | http://localhost:8000/api/v1/programs |
+| Universities API | http://localhost:8000/api/v1/universities |
+| PostgreSQL | localhost:5432 |
+
+### 4. Verify the application
+
+```bash
+curl -fsS http://localhost:8000/
+curl -fsS http://localhost:8080/api/v1/programs
+curl -fsS http://localhost:8080/api/v1/universities
+```
+
+The seeded database contains 18 programs and nine universities. The last two requests use the Nginx reverse proxy.
+
+### 5. View logs and stop the application
+
+```bash
+docker compose logs -f
+```
+
+Press Ctrl+C to stop following logs without stopping the containers.
+
+```bash
+docker compose down
+```
+
+The named PostgreSQL volume is preserved when containers are removed or recreated. Do not use `docker compose down -v` unless you deliberately intend to delete that project's database volume.
+
+## Local Development (Alternative)
+
+Use this workflow when editing the backend or frontend with live reload while running only PostgreSQL in Docker.
+
+### Prerequisites
+
+- Python 3.13
+- Node.js and npm (Node.js 24 is the Docker build version)
+- Docker and Docker Compose
+
+### 1. Set up Python
+
+From the repository root:
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-```
-
-### 3. Install backend dependencies
-
-```bash
 python -m pip install -r requirements.txt
 python -m pip install -e .
 ```
 
-### 4. Configure environment variables
+### 2. Configure environment variables
+
+For a new setup, copy the templates:
 
 ```bash
+cp .env.example .env
 cp src/studymatch/.env.example src/studymatch/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Configure the PostgreSQL credentials in
-`src/studymatch/.env`.
+Do not overwrite existing configured environment files.
 
-Ensure that `DATABASE_URL` matches the PostgreSQL
-username, password, database name and port.
+Set the database credentials in the root `.env` and ensure that `DATABASE_URL` in `src/studymatch/.env` uses the matching credentials and the host `localhost:5432`, with the `postgresql+psycopg://` scheme.
 
-The frontend API base URL should be:
+In `frontend/.env`, use:
 
 ```dotenv
 VITE_API_BASE_URL=http://localhost:8000/api/v1
 ```
 
-### 5. Start PostgreSQL
+### 3. Start only PostgreSQL
+
+If the full Docker application is running, stop it first to free port 8000. If it was started with a custom Compose project name, use that same name when stopping it.
 
 ```bash
-docker compose --env-file src/studymatch/.env up -d
+docker compose down
+docker compose up -d --wait db
 ```
 
-### 6. Initialize the database
+A new volume is initialized automatically by the SQL seed file. An existing volume retains its data.
+
+### 4. Start the backend
+
+```bash
+python -m uvicorn studymatch.main:app --reload
+```
+
+Swagger UI: http://localhost:8000/docs
+
+### 5. Start the frontend
+
+In a separate terminal, from the repository root:
+
+```bash
+cd frontend
+npm ci
+npm run dev
+```
+
+Frontend: http://localhost:5173
+
+For more frontend-specific commands, see [frontend/README.md](frontend/README.md).
+
+### 6. Optional: refresh the dataset
+
+The SQL seed is a snapshot. To collect data from the university websites again, activate the local Python environment, configure its database connection and run the existing pipeline modules as needed. These commands are not required for a fresh Docker installation.
 
 ```bash
 python -m studymatch.db.init_db
-```
-
-### 7. Populate the database
-
-```bash
 python -m studymatch.pipeline.uni_stuttgart
 python -m studymatch.pipeline.tum
 python -m studymatch.pipeline.tu_dresden
@@ -177,54 +295,9 @@ python -m studymatch.pipeline.luh
 python -m studymatch.pipeline.kit
 ```
 
-The initial dataset contains nine universities
-and 18 master's programs.
+### Local frontend production build
 
-### 8. Start the backend
-
-```bash
-python -m uvicorn studymatch.main:app --reload
-```
-
-Swagger UI: http://localhost:8000/docs
-
-### 9. Start the frontend
-
-Open a separate terminal:
-
-```bash
-cd frontend
-npm ci
-npm run dev
-```
-
-Frontend: http://localhost:5173
-
-### 10. Run automated tests
-
-Backend tests, from the project root:
-
-```bash
-python -m pytest -v
-```
-
-Frontend tests, from the frontend directory:
-
-```bash
-npm run test:run
-```
-
-End-to-end tests:
-
-```bash
-npx playwright install chromium firefox webkit
-npm run test:e2e
-```
-
-Ensure that the backend and frontend servers are
-running as required by the Playwright configuration.
-
-### 11. Production build
+From `frontend/`:
 
 ```bash
 npm run lint
@@ -233,17 +306,6 @@ npm run preview
 ```
 
 Production preview: http://localhost:4173
-
-### Local Services
-
-| Service | Address |
-|---|---|
-| PostgreSQL | localhost:5432 |
-| FastAPI | http://localhost:8000 |
-| Swagger UI | http://localhost:8000/docs |
-| React development server | http://localhost:5173 |
-| Production preview | http://localhost:4173 |
-
 
 ## API Documentation
 
@@ -272,11 +334,53 @@ StudyMatch includes automated tests at multiple levels:
 
 The project uses Pytest, Vitest, React Testing Library, Mock Service Worker and Playwright.
 
+### Backend tests
+
+From the repository root, with the Python virtual environment activated:
+
+```bash
+python -m pytest -v
+```
+
+### Frontend tests
+
+From `frontend/`, after installing dependencies with `npm ci`:
+
+```bash
+npm run test:run
+```
+
+### End-to-end tests
+
+From `frontend/`, install the browser binaries if needed:
+
+```bash
+npx playwright install chromium firefox webkit
+```
+
+For local development, ensure the backend is available at port 8000. Playwright starts or reuses the Vite server on port 5173:
+
+```bash
+npx playwright test --reporter=list
+```
+
+For Docker testing, start the complete application first (from the root). Then run the existing tests from `frontend/`:
+
+```bash
+PLAYWRIGHT_BASE_URL=http://localhost:8080 npx playwright test --reporter=list
+```
+
+When `PLAYWRIGHT_BASE_URL` is provided, Playwright skips the Vite startup step and targets the external application.
+
+**Verified Docker E2E result:** 57 passed, 0 failed across Chromium, Firefox and WebKit (19 tests per browser). A separate Compose project with a new database volume also successfully initialized the schema and all 27 seed records.
+
+To generate and view an HTML report, run the tests without `--reporter=list`, then use `npx playwright show-report`.
+
 ## Limitations
 
 StudyMatch is currently a portfolio MVP rather than a production service.
 
-The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities.
+The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities. The bundled SQL seed is a snapshot rather than a live feed. The Docker configuration is intended for local development and portfolio demonstrations, not a hardened public production deployment.
 
 University program information may change over time. Users should always consult the linked official university websites before making application decisions.
 
@@ -287,5 +391,7 @@ University program information may change over time. Users should always consult
 - [x] Phase 3 — Frontend
 - [ ] Phase 4 — Engineering
 - [ ] Phase 5 — AI/RAG
+
+Phase 4 progress: backend and API testing, frontend and E2E testing, and full-stack Dockerization are implemented. The remaining engineering work is in progress.
 
 Future development will focus on engineering quality, automation, maintainability and AI-powered functionality.

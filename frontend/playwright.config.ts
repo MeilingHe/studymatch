@@ -1,11 +1,14 @@
 import { defineConfig, devices } from '@playwright/test'
 import process from 'node:process'
 
+const externalBaseURL = process.env.PLAYWRIGHT_BASE_URL
+const baseURL = externalBaseURL || 'http://localhost:5173'
+
 export default defineConfig({
   testDir: './e2e',
 
   use: {
-    baseURL: 'http://localhost:5173',
+    baseURL,
     screenshot: 'only-on-failure',
     trace: 'retain-on-failure',
   },
@@ -33,9 +36,11 @@ export default defineConfig({
     },
   ],
 
-  webServer: {
-    command: 'npm run dev -- --port 5173 --strictPort',
-    url: 'http://localhost:5173',
-    reuseExistingServer: !process.env.CI,
-  },
+  webServer: externalBaseURL
+    ? undefined
+    : {
+        command: 'npm run dev -- --port 5173 --strictPort',
+        url: baseURL,
+        reuseExistingServer: !process.env.CI,
+      },
 })
