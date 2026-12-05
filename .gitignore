@@ -52,4 +52,8 @@ postgres_data/
 # macOS
 .DS_Store
 
+# Database backups
 backups/
+
+# Baidu Cloud synchronization files
+*.baiduyun.uploading.cfg
