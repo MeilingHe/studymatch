@@ -1,5 +1,7 @@
 # StudyMatch
 
+[![CI](https://github.com/MeilingHe/studymatch/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/MeilingHe/studymatch/actions/workflows/ci.yml)
+
 A full-stack web application for discovering, filtering and comparing Computer Science-related master's programs at German TU9 universities.
 
 ## Project Overview
@@ -55,6 +57,7 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 | End-to-End Testing | Playwright |
 | Infrastructure | Docker, Docker Compose, Nginx |
 | Version Control | Git, GitHub |
+| Continuous Integration | GitHub Actions |
 
 ## System Architecture
 
@@ -121,6 +124,7 @@ Source URLs and last-checked timestamps are stored to support data transparency 
 | `.env.example` | Root Docker Compose environment template |
 | `pyproject.toml` | Python project configuration |
 | `requirements.txt` | Python dependencies |
+| `.github/workflows/ci.yml` | Automated CI workflow |
 
 ## Installation and Setup
 
@@ -376,6 +380,25 @@ When `PLAYWRIGHT_BASE_URL` is provided, Playwright skips the Vite startup step a
 
 To generate and view an HTML report, run the tests without `--reporter=list`, then use `npx playwright show-report`.
 
+## Continuous Integration
+
+StudyMatch uses GitHub Actions to automatically verify code quality, application functionality and build reproducibility.
+
+The CI pipeline consists of four independent jobs:
+
+| Job | Checks |
+|---|---|
+| Backend Tests | Backend unit, integration and API tests with Pytest, including a coverage report |
+| Frontend Tests and Build | ESLint, Vitest, TypeScript compilation and production build |
+| Docker Build | Docker Compose configuration validation and backend and frontend image builds |
+| End-to-End Tests | Full-stack Playwright tests against Docker Compose with a fresh, automatically seeded PostgreSQL database, across Chromium, Firefox and WebKit |
+
+The workflow runs automatically on pushes to any branch and on pull requests targeting `main`. It can also be triggered manually.
+
+The E2E job uploads the Playwright HTML report as a workflow artifact and removes the temporary Docker Compose environment after execution.
+
+Workflow configuration: [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
+
 ## Limitations
 
 StudyMatch is currently a portfolio MVP rather than a production service.
@@ -392,6 +415,6 @@ University program information may change over time. Users should always consult
 - [ ] Phase 4 — Engineering
 - [ ] Phase 5 — AI/RAG
 
-Phase 4 progress: backend and API testing, frontend and E2E testing, and full-stack Dockerization are implemented. The remaining engineering work is in progress.
+Phase 4 progress: backend and API testing, frontend and E2E testing, full-stack Dockerization and GitHub Actions CI are implemented. The CI pipeline has passed on the feature branch; integration into `main` and engineering finalization remain in progress.
 
 Future development will focus on engineering quality, automation, maintainability and AI-powered functionality.
