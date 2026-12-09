@@ -325,6 +325,36 @@ The REST API provides the following endpoints:
 
 Interactive API documentation is available through Swagger UI.
 
+## Logging and Error Handling
+
+StudyMatch implements centralized backend logging and consistent API error handling to improve maintainability, reliability and debugging.
+
+### Logging
+
+- Python standard logging module with configurable log levels.
+- HTTP request logging, including method, path, status code and response duration.
+- Data pipeline logging for parsed program data, saved HTML files and successful database imports.
+- Application logs accessible through Docker Compose.
+
+The default logging level is `INFO`. The `LOG_LEVEL` environment variable can override it when set in the backend process environment.
+
+To view backend container logs:
+
+```bash
+docker compose logs -f backend
+```
+
+### Error Handling
+
+- Standard HTTP error responses for missing resources (404) and invalid requests (422).
+- Centralized exception handlers for database connectivity failures (503) and unexpected server errors (500).
+- Generic API error responses that do not expose internal exception details.
+- User-friendly frontend error messages for API and network failures, with retry functionality on the program list page.
+- Database session rollback on exceptions and connection pool validation using SQLAlchemy's `pool_pre_ping=True`.
+- Automated backend and frontend tests for exception handling, request logging and error messages.
+
+A manual Docker database outage test verified HTTP 200 during normal operation, HTTP 503 while PostgreSQL was stopped and HTTP 200 after PostgreSQL was restored, without restarting the backend.
+
 ## Automated Testing
 
 StudyMatch includes automated tests at multiple levels:

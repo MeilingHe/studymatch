@@ -1,3 +1,7 @@
+import logging
+
+from studymatch.core.logging_config import configure_logging
+
 from pathlib import Path
 
 from bs4 import BeautifulSoup
@@ -15,6 +19,8 @@ from studymatch.pipeline.common import (
 )
 
 from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 def extract_info(soup: BeautifulSoup) -> dict[str, str]:
     info = {}
@@ -137,6 +143,8 @@ RWTH_AACHEN_PROGRAMS = [
 ]
 
 if __name__ == "__main__":
+    configure_logging()
+
     project_root = Path(__file__).resolve().parents[3]
 
     for config in RWTH_AACHEN_PROGRAMS:
@@ -159,9 +167,9 @@ if __name__ == "__main__":
 
         save_program(program)
 
-        print(program)
-        print("Saved HTML to:", html_path)
-        print("Program saved successfully.")
+        logger.debug("Parsed program: %s", program)
+        logger.info("Saved HTML to: %s", html_path)
+        logger.info("Program saved successfully.")
 
 
 

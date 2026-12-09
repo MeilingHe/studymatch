@@ -1,8 +1,13 @@
+import {
+  getApiErrorMessage,
+  fetchWithNetworkError,
+} from '../utils/errors'
 
 import type { Program } from '../types/program'
 
 const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8000'
+  import.meta.env.VITE_API_BASE_URL ??
+  'http://localhost:8000/api/v1'
 
 export interface ProgramQueryParams {
   search?: string
@@ -68,24 +73,32 @@ export async function getPrograms(
     ? `${API_BASE_URL}/programs?${queryString}`
     : `${API_BASE_URL}/programs`
 
-  const response = await fetch(url)
+  const response = await fetchWithNetworkError(url)
 
   if (!response.ok) {
-    throw new Error('Failed to fetch programs')
+    throw new Error(
+      getApiErrorMessage(response.status),
+    )
   }
 
   return response.json()
 }
 
-export async function getProgram(id: number): Promise<Program> {
-  const response = await fetch(`${API_BASE_URL}/programs/${id}`)
+export async function getProgram(
+  id: number,
+): Promise<Program> {
+  const response = await fetchWithNetworkError(
+    `${API_BASE_URL}/programs/${id}`,
+  )
 
   if (response.status === 404) {
     throw new Error('NOT_FOUND')
   }
 
   if (!response.ok) {
-    throw new Error('REQUEST_FAILED')
+    throw new Error(
+      getApiErrorMessage(response.status),
+    )
   }
 
   return response.json()
@@ -100,17 +113,18 @@ export async function comparePrograms(
     params.append('ids', String(id))
   })
 
-  const response = await fetch(
-    `${API_BASE_URL}/programs/compare?${params.toString()}`
+  const response = await fetchWithNetworkError(
+    `${API_BASE_URL}/programs/compare?${params.toString()}`,
   )
 
   if (!response.ok) {
     throw new Error(
-      `Failed to compare programs: ${response.status}`
+      getApiErrorMessage(response.status),
     )
   }
 
-  const data: { programs: Program[] } = await response.json()
+  const data: { programs: Program[] } =
+    await response.json()
 
   return data.programs
 }

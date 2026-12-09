@@ -12,7 +12,10 @@ load_dotenv(dotenv_path=ENV_PATH)
 
 DATABASE_URL = os.environ["DATABASE_URL"]
 
-engine = create_engine(DATABASE_URL)
+engine = create_engine(
+    DATABASE_URL,
+    pool_pre_ping=True,
+)
 
 
 class Base(DeclarativeBase):
@@ -30,5 +33,8 @@ def get_db():
 
     try:
         yield db
+    except Exception:
+        db.rollback()
+        raise
     finally:
         db.close()

@@ -51,7 +51,11 @@ function ProgramDetailPage() {
           if (err instanceof Error && err.message === 'NOT_FOUND') {
             setError('Program not found.')
           } else {
-            setError('Could not load program.')
+            setError(
+              err instanceof Error
+                ? err.message
+                : 'Could not load program.',
+            )
           }
         }
       } finally {

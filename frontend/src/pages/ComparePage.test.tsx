@@ -275,7 +275,7 @@ describe('ComparePage', () => {
     expect(
       await screen.findByRole('alert'),
     ).toHaveTextContent(
-      'Could not load the comparison.',
+      'Something went wrong on the server.',
     )
 
     expect(

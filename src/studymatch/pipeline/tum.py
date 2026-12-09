@@ -1,3 +1,7 @@
+import logging
+
+from studymatch.core.logging_config import configure_logging
+
 from bs4 import BeautifulSoup
 from pathlib import Path
 
@@ -15,6 +19,8 @@ from studymatch.pipeline.common import (
 )
 
 from datetime import datetime, timezone
+
+logger = logging.getLogger(__name__)
 
 def extract_block_value(block) -> str | None:
     value_element = block.find(["ul", "p"])
@@ -115,6 +121,8 @@ TUM_PROGRAMS = [
 ]
 
 if __name__ == "__main__":
+    configure_logging()
+
     project_root = Path(__file__).resolve().parents[3]
 
     for config in TUM_PROGRAMS:
@@ -137,8 +145,8 @@ if __name__ == "__main__":
 
         save_program(program)
 
-        print(program)
-        print("Saved HTML to:", html_path)
-        print("Program saved successfully.")
+        logger.debug("Parsed program: %s", program)
+        logger.info("Saved HTML to: %s", html_path)
+        logger.info("Program saved successfully.")
 
 
