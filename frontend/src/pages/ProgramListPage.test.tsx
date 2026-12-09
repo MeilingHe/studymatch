@@ -165,7 +165,7 @@ describe('ProgramListPage', () => {
     expect(
       await screen.findByRole('alert'),
     ).toHaveTextContent(
-      'Could not load programs. Please try again.',
+      'Something went wrong on the server.',
     )
 
     expect(
@@ -629,5 +629,56 @@ describe('ProgramListPage', () => {
     expect(
       screen.getByTestId('current-location'),
     ).toHaveTextContent(`/compare?ids=${expectedIds}`)
+  })
+
+
+  // LIST-16: Service unavailable
+  it('displays a service unavailable message when the API returns 503', async () => {
+    server.use(
+      http.get('*/programs', () => {
+        return HttpResponse.json(
+          { detail: 'Database temporarily unavailable' },
+          { status: 503 },
+        )
+      }),
+    )
+
+    renderProgramListPage()
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent(
+      'The service is temporarily unavailable.',
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Try again',
+      }),
+    ).toBeInTheDocument()
+  })
+
+
+  // LIST-17: Network connection failure
+  it('displays a connection error when the network fails', async () => {
+    server.use(
+      http.get('*/programs', () => {
+        return HttpResponse.error()
+      }),
+    )
+
+    renderProgramListPage()
+
+    expect(
+      await screen.findByRole('alert'),
+    ).toHaveTextContent(
+      'Unable to connect to the server. Please try again.',
+    )
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Try again',
+      }),
+    ).toBeInTheDocument()
   })
 })

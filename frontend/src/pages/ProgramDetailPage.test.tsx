@@ -228,7 +228,9 @@ describe('ProgramDetailPage', () => {
 
     expect(
       await screen.findByRole('alert'),
-    ).toHaveTextContent('Could not load program.')
+    ).toHaveTextContent(
+      'Something went wrong on the server.',
+    )
 
     expect(
       screen.getByRole('link', {

@@ -56,7 +56,11 @@ function ProgramListPage() {
       } catch (err) {
         if (!cancelled) {
           console.error(err)
-          setError('Could not load programs. Please try again.')
+          setError(
+            err instanceof Error
+              ? err.message
+              : 'Could not load programs. Please try again.',
+          )
           setPrograms([])
         }
       } finally {

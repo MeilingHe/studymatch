@@ -65,7 +65,11 @@ function ComparePage() {
 
         console.error(error)
         setPrograms([])
-        setError('Could not load the comparison.')
+        setError(
+          error instanceof Error
+            ? error.message
+            : 'Could not load the comparison.',
+        )
         setCompletedRequest(programIds)
       })
 
