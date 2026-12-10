@@ -4,6 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
+from studymatch.api.health import router as health_router
 from studymatch.api.programs import router as programs_router
 from studymatch.api.universities import router as universities_router
 from studymatch.core.config import get_settings
@@ -57,6 +58,9 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+
+app.include_router(health_router)
 
 
 app.include_router(
