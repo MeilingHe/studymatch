@@ -1,3 +1,5 @@
+import { env } from '../config/env'
+
 import {
   getApiErrorMessage,
   fetchWithNetworkError,
@@ -5,9 +7,7 @@ import {
 
 import type { Program } from '../types/program'
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
-  'http://localhost:8000/api/v1'
+const API_BASE_URL = env.apiBaseUrl
 
 export interface ProgramQueryParams {
   search?: string

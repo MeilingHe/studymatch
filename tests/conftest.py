@@ -1,9 +1,17 @@
+import os
+
 import pytest
 
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
+
+
+# Configure the test environment before importing application modules.
+os.environ["APP_ENV"] = "testing"
+os.environ["DATABASE_URL"] = "sqlite:///:memory:"
+
 
 from studymatch.db.database import Base, get_db
 from studymatch.db.models import ProgramModel, UniversityModel
@@ -46,12 +54,14 @@ def client():
     with TestClient(app) as test_client:
         yield test_client
 
+
 @pytest.fixture(autouse=True)
 def reset_database():
     Base.metadata.drop_all(bind=engine)
     Base.metadata.create_all(bind=engine)
 
     yield
+
 
 @pytest.fixture
 def sample_data():
@@ -113,6 +123,7 @@ def sample_data():
     db.add_all(programs)
     db.commit()
     db.close()
+
 
 @pytest.fixture
 def test_session_factory():

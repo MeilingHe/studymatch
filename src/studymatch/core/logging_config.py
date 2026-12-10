@@ -1,17 +1,13 @@
 import logging
-import os
+
+from studymatch.core.config import get_settings
 
 
 def configure_logging() -> None:
-    log_level = os.getenv("LOG_LEVEL", "INFO").upper()
-
-    level = getattr(logging, log_level, logging.INFO)
-
-    if not isinstance(level, int):
-        level = logging.INFO
+    settings = get_settings()
 
     logging.basicConfig(
-        level=level,
+        level=settings.log_level,
         format=(
             "%(asctime)s | "
             "%(levelname)s | "
