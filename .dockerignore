@@ -24,3 +24,6 @@ backups/
 data/
 
 .DS_Store
+
+# Baidu Cloud temporary synchronization files
+**/*.baiduyun.uploading.cfg
