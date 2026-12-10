@@ -1,3 +1,4 @@
+
 name: StudyMatch CI
 
 on:
@@ -147,6 +148,10 @@ jobs:
           curl --fail --retry 15 --retry-delay 2 --retry-connrefused http://localhost:8080/
           curl --fail http://localhost:8000/
           curl --fail http://localhost:8080/api/v1/programs
+
+      - name: Run deployment smoke tests
+        working-directory: .
+        run: bash scripts/smoke-test.sh
 
       - name: Run Playwright tests
         run: npx playwright test
