@@ -1,13 +1,13 @@
 import { http, HttpResponse } from 'msw'
 
+import { env } from '../../config/env'
+
 import {
   mockPrograms,
   mockUniversities,
 } from '../fixtures'
 
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ??
-  'http://localhost:8000/api/v1'
+const API_BASE_URL = env.apiBaseUrl
 
 export const handlers = [
 

@@ -6,6 +6,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 
 from studymatch.api.programs import router as programs_router
 from studymatch.api.universities import router as universities_router
+from studymatch.core.config import get_settings
 from studymatch.core.logging_config import configure_logging
 from studymatch.core.middleware import log_requests
 from studymatch.core.exceptions import (
@@ -15,17 +16,19 @@ from studymatch.core.exceptions import (
 )
 
 
+settings = get_settings()
+
 configure_logging()
 logger = logging.getLogger(__name__)
 
 
 app = FastAPI(
-    title="StudyMatch API",
+    title=f"{settings.app_name} API",
     version="0.1.0",
     debug=False,
 )
 
-logger.info("StudyMatch API initialized")
+logger.info("%s API initialized", settings.app_name)
 
 
 app.add_exception_handler(
@@ -49,10 +52,7 @@ app.middleware("http")(log_requests)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:5173",
-        "http://localhost:4173",
-    ],
+    allow_origins=settings.cors_origins,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],

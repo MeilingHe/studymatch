@@ -25,6 +25,7 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 - REST API with interactive Swagger documentation.
 - Automated backend, frontend and end-to-end testing.
 - Full-stack Docker Compose setup with automatic database initialization.
+- Centralized environment configuration, logging and API error handling.
 
 ## Screenshots
 
@@ -50,7 +51,7 @@ StudyMatch is an independently developed portfolio project focusing on full-stac
 |---|---|
 | Data Pipeline | Python, Requests, BeautifulSoup |
 | Database | PostgreSQL 17, SQLAlchemy, Psycopg 3 |
-| Backend | FastAPI, Pydantic, Uvicorn |
+| Backend | FastAPI, Pydantic, Pydantic Settings, Uvicorn |
 | Frontend | React, TypeScript, Vite, React Router, CSS |
 | Backend Testing | Pytest |
 | Frontend Testing | Vitest, React Testing Library, MSW |
@@ -107,11 +108,13 @@ Source URLs and last-checked timestamps are stored to support data transparency 
 |---|---|
 | `src/studymatch/` | Python backend and data pipeline |
 | `src/studymatch/api/` | REST API endpoints |
+| `src/studymatch/core/` | Centralized settings, logging and error handling |
 | `src/studymatch/db/` | Database configuration |
 | `src/studymatch/pipeline/` | Data collection and processing |
 | `src/studymatch/schemas/` | API data schemas |
 | `frontend/` | React and TypeScript application |
 | `frontend/src/` | Frontend source code |
+| `frontend/src/config/env.ts` | Centralized frontend API configuration |
 | `frontend/e2e/` | Playwright end-to-end tests |
 | `tests/` | Backend and pipeline tests |
 | `data/raw/` | Raw website data |
@@ -122,6 +125,8 @@ Source URLs and last-checked timestamps are stored to support data transparency 
 | `docker/postgres/init/01-init.sql` | Initial database schema and seed dataset |
 | `docker-compose.yml` | Full-stack service and volume configuration |
 | `.env.example` | Root Docker Compose environment template |
+| `src/studymatch/.env.example` | Backend environment template |
+| `frontend/.env.example` | Frontend environment template |
 | `pyproject.toml` | Python project configuration |
 | `requirements.txt` | Python dependencies |
 | `.github/workflows/ci.yml` | Automated CI workflow |
@@ -157,6 +162,8 @@ From the repository root:
 ```bash
 cp .env.example .env
 ```
+
+Do not overwrite an existing configured `.env` file.
 
 For a new installation, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in the root `.env`. Use URL-safe local development credentials, since Compose constructs the SQLAlchemy connection URL from these values. The default published backend and frontend ports are 8000 and 8080.
 
@@ -336,7 +343,7 @@ StudyMatch implements centralized backend logging and consistent API error handl
 - Data pipeline logging for parsed program data, saved HTML files and successful database imports.
 - Application logs accessible through Docker Compose.
 
-The default logging level is `INFO`. The `LOG_LEVEL` environment variable can override it when set in the backend process environment.
+The default logging level is `INFO`. The `LOG_LEVEL` setting can be configured through the backend environment file or overridden by a process environment variable.
 
 To view backend container logs:
 
@@ -355,12 +362,101 @@ docker compose logs -f backend
 
 A manual Docker database outage test verified HTTP 200 during normal operation, HTTP 503 while PostgreSQL was stopped and HTTP 200 after PostgreSQL was restored, without restarting the backend.
 
+## Environment Configuration
+
+StudyMatch uses centralized configuration with Pydantic Settings (`src/studymatch/core/config.py`) for the backend and Vite environment variables (`frontend/src/config/env.ts`) for the frontend.
+
+### Environment Setup
+
+For a new local development setup, create the environment files from the provided templates:
+
+```bash
+cp .env.example .env
+cp src/studymatch/.env.example src/studymatch/.env
+cp frontend/.env.example frontend/.env
+```
+
+Do not overwrite existing environment files that contain configuration you still need. Replace placeholder credentials with appropriate local values and keep the PostgreSQL credentials consistent across the environment files.
+
+The root `.env` is used by Docker Compose by default. The backend loads `src/studymatch/.env` for local development, while Vite loads `frontend/.env`. Backend process environment variables take precedence over values in the backend `.env` file, followed by application defaults when applicable.
+
+### Backend Environment Variables
+
+| Variable | Description | Default |
+|---|---|---|
+| `APP_NAME` | Application name | `StudyMatch` |
+| `APP_ENV` | Application environment: `development`, `testing` or `production` | `development` (backend); `production` (Compose fallback) |
+| `DATABASE_URL` | SQLAlchemy database connection URL using Psycopg 3 for PostgreSQL | Required; constructed by Compose for the backend container |
+| `LOG_LEVEL` | Logging level: `DEBUG`, `INFO`, `WARNING`, `ERROR` or `CRITICAL` | `INFO` |
+| `CORS_ORIGINS` | Allowed frontend origins, expressed as a JSON array | Localhost and 127.0.0.1 on ports 5173 and 4173 |
+
+Example for local backend development (replace the placeholder credentials):
+
+```dotenv
+APP_NAME=StudyMatch
+APP_ENV=development
+LOG_LEVEL=INFO
+DATABASE_URL=postgresql+psycopg://your_user:your_password@localhost:5432/studymatch
+CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173","http://localhost:4173","http://127.0.0.1:4173"]
+```
+
+### Docker Compose Environment Variables
+
+| Variable | Description |
+|---|---|
+| `POSTGRES_USER` | PostgreSQL username |
+| `POSTGRES_PASSWORD` | PostgreSQL password |
+| `POSTGRES_DB` | PostgreSQL database name |
+| `BACKEND_PORT` | Published backend port (default: `8000`) |
+| `FRONTEND_PORT` | Published frontend port (default: `8080`) |
+
+Compose constructs the backend's `DATABASE_URL` from the PostgreSQL credentials using the internal database hostname `db` and port `5432`. A separate `DOCKER_DATABASE_URL` is not required. Compose also passes `APP_ENV` and `LOG_LEVEL` into the backend container, using `production` and `INFO` as fallbacks. The `production` setting does not imply a hardened production deployment.
+
+### Frontend Environment Variables
+
+| Variable | Description | Local development value |
+|---|---|---|
+| `VITE_API_BASE_URL` | Backend API base URL | `http://localhost:8000/api/v1` |
+
+The `/api/v1` prefix must be preserved. In Docker, the frontend receives `/api/v1` as a build argument and Nginx proxies API requests to the backend. Vite environment variables are embedded in the frontend build and must not contain secrets.
+
+### Docker Configuration
+
+The standard Docker setup uses the root `.env`:
+
+```bash
+docker compose up -d --build
+```
+
+Alternatively, if `src/studymatch/.env` contains the required PostgreSQL variables, explicitly select that file:
+
+```bash
+docker compose --env-file src/studymatch/.env config --quiet
+docker compose --env-file src/studymatch/.env up -d --build
+```
+
+Use the same environment-file selection for subsequent Compose commands. The `--env-file` option supplies variables for Compose interpolation; the Compose service configuration determines which values are passed into containers. Real environment files are not copied into Docker images.
+
+### Security and Testing
+
+- Private local `.env` files are excluded from Git and Docker build contexts; public `.env.example` templates contain placeholders rather than private credentials.
+- Backend tests use an isolated in-memory SQLite database and set `APP_ENV=testing` and `DATABASE_URL` before importing the application.
+- Configuration tests verify defaults, environment overrides and validation of unsupported settings without loading the local backend `.env` file.
+- GitHub Actions uses SQLite for backend tests and disposable PostgreSQL credentials for Docker and end-to-end jobs. Real credentials are not required for these checks.
+
+Run the configuration tests from the repository root:
+
+```bash
+python -m pytest tests/core/test_config.py -v
+```
+
 ## Automated Testing
 
 StudyMatch includes automated tests at multiple levels:
 
 - Data pipeline and parser testing.
 - Backend API testing.
+- Centralized configuration testing.
 - Frontend API unit testing.
 - React component testing.
 - Frontend integration testing.
@@ -445,6 +541,6 @@ University program information may change over time. Users should always consult
 - [ ] Phase 4 — Engineering
 - [ ] Phase 5 — AI/RAG
 
-Phase 4 progress: backend and API testing, frontend and E2E testing, full-stack Dockerization and GitHub Actions CI are implemented. The CI pipeline has passed on the feature branch; integration into `main` and engineering finalization remain in progress.
+Phase 4 progress: backend and API testing, frontend and E2E testing, full-stack Dockerization, GitHub Actions CI, centralized logging and error handling, and environment configuration are implemented. The environment configuration changes have passed local backend regression tests; their GitHub Actions verification and integration into `main` remain pending. Engineering finalization is in progress.
 
 Future development will focus on engineering quality, automation, maintainability and AI-powered functionality.
