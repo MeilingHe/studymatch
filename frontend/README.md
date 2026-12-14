@@ -2,7 +2,7 @@
 
 React and TypeScript frontend for StudyMatch, a university program discovery and comparison application.
 
-For full-stack installation, database configuration and architecture, see the [root README](../README.md).
+For full-stack setup, see the [root README](../README.md) and [Deployment Documentation](../docs/deployment.md). For system design, see [Architecture Documentation](../docs/architecture.md).
 
 ## Tech Stack
 
@@ -54,29 +54,7 @@ Run frontend unit, component and integration tests:
 npm run test:run
 ```
 
-Install Playwright browser binaries if needed:
-
-```bash
-npx playwright install chromium firefox webkit
-```
-
-Run E2E tests against local development (with the backend running):
-
-```bash
-npx playwright test --reporter=list
-```
-
-Playwright starts or reuses Vite on port 5173.
-
-To test the Dockerized application, start the complete Compose stack from the repository root first. From `frontend/`, execute:
-
-```bash
-PLAYWRIGHT_BASE_URL=http://localhost:8080 npx playwright test --reporter=list
-```
-
-The external base URL disables automatic Vite startup. The Dockerized application was verified with 57 passing tests across Chromium, Firefox and WebKit.
-
-For an HTML report, omit `--reporter=list` when running the tests and then run `npx playwright show-report`.
+For browser installation, local and Docker-based E2E execution, cross-browser results and HTML reports, see the [Testing Documentation](../docs/testing.md#end-to-end-tests).
 
 ## Docker
 
@@ -84,19 +62,33 @@ The frontend uses a multi-stage Dockerfile: Node.js 24 builds the React applicat
 
 Use Docker Compose from the repository root to start the full application. See the [root README](../README.md) for the complete instructions.
 
+
 ## Project Structure
 
 ```text
 frontend/
 ├── public/
+│   ├── favicon.svg
+│   └── icons.svg
 ├── src/
 │   ├── api/
+│   ├── assets/
 │   ├── components/
+│   ├── config/
 │   ├── pages/
+│   ├── styles/
+│   ├── test/
+│   │   ├── mocks/
+│   │   ├── fixtures.ts
+│   │   ├── setup.test.ts
+│   │   └── setup.ts
 │   ├── types/
+│   ├── utils/
+│   ├── App.css
 │   ├── App.tsx
 │   ├── index.css
-│   └── main.tsx
+│   ├── main.tsx
+│   └── vite-env.d.ts
 ├── e2e/
 ├── .dockerignore
 ├── .env.example
@@ -107,10 +99,20 @@ frontend/
 ├── package.json
 ├── package-lock.json
 ├── playwright.config.ts
+├── tsconfig.app.json
 ├── tsconfig.json
+├── tsconfig.node.json
 ├── vite.config.ts
 └── README.md
 ```
+
+Unit, component and integration test files are colocated
+with their corresponding source files. Shared test fixtures,
+MSW handlers and test configuration are located in `src/test/`.
+
+Generated dependencies, build output, coverage reports and
+test artifacts are omitted from this overview.
+
 
 ## Current Status
 
