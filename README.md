@@ -16,11 +16,11 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration and reproducible containerized deployment.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment and initial LLM integration.
 
-**Engineering verification:** 79 backend tests, 103 frontend tests, 57 browser test executions and four deployment smoke checks passed during Phase 4.
+**Engineering verification:** Phase 5, Stage 2 local validation passed all 100 backend tests (including 21 AI tests), with 80% overall backend statement coverage and 96% AI package statement coverage. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
 
-**Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
+**Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
 
 ## Application Preview
@@ -83,6 +83,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 |---|---|
 | Data collection and processing | Python 3.13, Requests, BeautifulSoup |
 | Backend API | FastAPI, Uvicorn |
+| AI integration | OpenAI Python SDK (native), Responses API, configurable LLM |
 | ORM and database driver | SQLAlchemy, Psycopg 3 |
 | Data validation and configuration | Pydantic, Pydantic Settings |
 | Database | PostgreSQL 17 |
@@ -228,6 +229,64 @@ curl -fsS http://localhost:8000/ready
 
 Both endpoints return HTTP 200 when the application and database are operational. Docker Compose uses readiness to control backend and frontend startup order. These checks complement the application-level error handlers and automated health endpoint tests.
 
+## AI Integration
+
+StudyMatch integrates the OpenAI Responses API through the native OpenAI Python SDK as the foundation for its AI Assistant. The initial LLM integration is available through the Python backend client; the AI REST endpoint and chat interface are not implemented yet.
+
+### Configuration
+
+For local Python development, configure the following environment variables in the backend `src/studymatch/.env` file. Keep existing database settings unchanged.
+
+```dotenv
+OPENAI_API_KEY=your_api_key
+OPENAI_MODEL=gpt-6.1-terra
+OPENAI_TIMEOUT=30
+OPENAI_MAX_RETRIES=2
+OPENAI_MAX_OUTPUT_TOKENS=1024
+```
+
+The API key is optional for existing non-AI functionality but required for real LLM requests. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
+
+### Implemented Features
+
+- Configurable LLM integration using the native SDK, without LangChain or LangGraph.
+- Reusable OpenAI Responses API client with dependency injection.
+- Centralized system prompt management.
+- Input validation and output token limits.
+- API error handling, logging, timeouts and bounded retries.
+- Mock-based automated testing.
+
+### Testing
+
+From the project root, using the configured Python virtual environment, run the AI unit tests:
+
+```bash
+python -m pytest tests/ai/ -v
+```
+
+To measure AI package statement coverage:
+
+```bash
+python -m pytest tests/ai/ --cov=studymatch.ai --cov-report=term-missing
+```
+
+The automated AI tests use mocks or test configuration and do not require real API credentials or consume OpenAI API credits.
+
+For an optional manual connection smoke test with real API credentials:
+
+```bash
+python - <<'PY'
+from studymatch.ai.llm_client import LLMClient
+
+client = LLMClient()
+print(client.generate("Introduce yourself in two sentences."))
+PY
+```
+
+This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
+
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. RAG, agent tool calling, the AI REST endpoint and the chat interface will be implemented in subsequent stages. The current LLM client does not retrieve verified university data or maintain conversation history.
+
 ## Testing & CI
 
 The Phase 4 verification baseline includes:
@@ -244,13 +303,32 @@ The 239 automated test executions exclude the four endpoint smoke checks. GitHub
 
 The deployment changes passed CI on the feature branch, pull request #4 and `main` after merging. See [Testing Documentation](docs/testing.md) for the strategy, commands, results and CI workflow. The workflow is defined in [`.github/workflows/ci.yml`](.github/workflows/ci.yml).
 
+### Phase 5 — Stage 2 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 100 passed |
+| AI configuration tests | 10 passed |
+| LLM client tests | 11 passed |
+| AI package statement coverage | 96% |
+| LLM client statement coverage | 93% |
+| Overall backend statement coverage | 80% |
+| Real LLM connection smoke test | Passed |
+| Manual prompt checks | 5/5 passed |
+| Python dependency check (`python -m pip check`) | Passed |
+| Docker backend image build | Passed |
+
+The 21 AI tests are included in the 100 backend tests. Coverage percentages describe statement coverage, not branch coverage. These are local Stage 2 results; the Phase 4 frontend and browser test counts above remain historical baselines. Stage 2 remote CI results are not yet recorded here.
+
 ## Project Structure
 
 | Path | Purpose |
 |---|---|
 | `src/studymatch/` | Backend, database, configuration and data pipeline |
+| `src/studymatch/ai/` | AI configuration, LLM client and system prompts |
 | `frontend/` | React frontend and Playwright tests |
-| `tests/` | Backend and pipeline tests |
+| `tests/` | Backend, AI and pipeline tests |
+| `tests/ai/` | AI configuration and mock-based LLM client tests |
 | `data/raw/` | Raw university website data |
 | `docker/postgres/init/` | Database schema and seed dataset |
 | `scripts/` | Deployment smoke checks |
@@ -263,6 +341,7 @@ The deployment changes passed CI on the feature branch, pull request #4 and `mai
 | Document | Contents |
 |---|---|
 | [Architecture](docs/architecture.md) | System design, data flow and engineering decisions |
+| [AI Architecture](docs/ai-architecture.md) | AI use cases, architecture and planned RAG and agent integration |
 | [Testing and CI](docs/testing.md) | Testing strategy, results and commands |
 | [Deployment](docs/deployment.md) | Installation, local development, configuration and operations |
 | [Frontend](frontend/README.md) | Frontend development, build and testing workflows |
@@ -287,7 +366,14 @@ University program information may change over time. Users should always consult
 
 Phase 4 deployment changes were merged into `main` (merge commit `89b7ff0`), and post-merge CI passed.
 
-Phase 5 is planned to explore AI agent and retrieval-augmented generation (RAG) integration while maintaining the existing engineering and testing foundations. These capabilities are not part of the current verified MVP.
+Phase 5 is in progress:
+
+- [x] Stage 1 — AI Use Case & Architecture Design (merged in PR #6)
+- [x] Stage 2 — LLM Integration (implementation and local validation complete; remote CI and merge pending)
+- [ ] Stage 3 — Knowledge Base Preparation
+- [ ] Subsequent stages — Embeddings, vector retrieval, RAG, agent tool calling, API and frontend integration, evaluation and final documentation
+
+The initial LLM integration is implemented and locally verified. Retrieval-augmented generation, agent tool calling and the AI chat interface are not yet available.
 
 ## Author
 
