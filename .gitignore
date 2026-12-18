@@ -57,3 +57,6 @@ backups/
 
 # Baidu Cloud synchronization files
 *.baiduyun.uploading.cfg
+
+# AI generated knowledge chunks
+data/knowledge/chunks.jsonl

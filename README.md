@@ -16,9 +16,9 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment and initial LLM integration.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration and preparation of a source-backed RAG knowledge base.
 
-**Engineering verification:** Phase 5, Stage 2 local validation passed all 100 backend tests (including 21 AI tests), with 80% overall backend statement coverage and 96% AI package statement coverage. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
+**Engineering verification:** Phase 5, Stage 3 local validation passed all 127 backend tests (including 48 AI tests), with 97% AI package statement coverage. The knowledge preparation pipeline generated 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
 
 **Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
@@ -84,6 +84,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 | Data collection and processing | Python 3.13, Requests, BeautifulSoup |
 | Backend API | FastAPI, Uvicorn |
 | AI integration | OpenAI Python SDK (native), Responses API, configurable LLM |
+| AI knowledge preparation | JSON, JSONL, Pydantic, tiktoken |
 | ORM and database driver | SQLAlchemy, Psycopg 3 |
 | Data validation and configuration | Pydantic, Pydantic Settings |
 | Database | PostgreSQL 17 |
@@ -255,6 +256,52 @@ The API key is optional for existing non-AI functionality but required for real 
 - Input validation and output token limits.
 - API error handling, logging, timeouts and bounded retries.
 - Mock-based automated testing.
+- Source-backed knowledge documents with schema validation and token-based chunking.
+- Reproducible local preparation pipeline preserving document and source metadata.
+
+### Knowledge Base Preparation
+
+StudyMatch maintains a source-backed knowledge base for Computer Science-related master's programs at all nine TU9 universities. It complements the structured PostgreSQL program dataset with admission requirements, application procedures, language requirements, curriculum information and program descriptions.
+
+The current knowledge base contains 90 documents across all 18 programs, with five document categories per program. Each document includes a stable document ID, its associated program ID, university, program name, document category, title, source URL, verification date, language and text. Program IDs correspond to the existing structured dataset; they are not renumbered to fill gaps. Summaries are based on official university information and should be checked against the original sources before making application decisions.
+
+#### Document Preparation
+
+The preparation pipeline validates documents, normalizes whitespace and splits longer texts into overlapping token-based chunks while preserving source metadata. Short documents are kept as single chunks when they fit within the configured token limit.
+
+Default chunking configuration:
+
+| Setting | Value |
+|---|---|
+| Maximum chunk size | 500 tokens |
+| Configured overlap | 50 tokens |
+| Tokenizer | `cl100k_base` |
+
+From the project root, using the configured Python virtual environment with project dependencies installed, run:
+
+```bash
+python scripts/prepare_knowledge.py
+```
+
+| Path | Purpose |
+|---|---|
+| `data/knowledge/documents.json` | Version-controlled source knowledge documents |
+| `data/knowledge/chunks.jsonl` | Generated chunks in JSON Lines format; ignored by Git and regenerated locally |
+
+The local preparation run produced the following results on 2026-12-18:
+
+| Metric | Result |
+|---|---:|
+| Universities | 9 |
+| Master's programs | 18 |
+| Source documents | 90 |
+| Generated chunks | 97 |
+| Total chunk tokens | 30,723 |
+| Minimum chunk size | 52 tokens |
+| Maximum chunk size | 500 tokens |
+| Average chunk size | 316.73 tokens |
+
+The generated chunks will be used for embedding generation and vector storage in subsequent stages. Document preparation runs locally without OpenAI API credentials or paid API calls. The tokenizer may need to download its vocabulary on first use in a fresh environment.
 
 ### Testing
 
@@ -285,7 +332,7 @@ PY
 
 This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
 
-See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. RAG, agent tool calling, the AI REST endpoint and the chat interface will be implemented in subsequent stages. The current LLM client does not retrieve verified university data or maintain conversation history.
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation is implemented, but embeddings, vector retrieval, RAG, agent tool calling, the AI REST endpoint and the chat interface will be implemented in subsequent stages. The current LLM client does not retrieve documents or maintain conversation history.
 
 ## Testing & CI
 
@@ -318,20 +365,39 @@ The deployment changes passed CI on the feature branch, pull request #4 and `mai
 | Python dependency check (`python -m pip check`) | Passed |
 | Docker backend image build | Passed |
 
-The 21 AI tests are included in the 100 backend tests. Coverage percentages describe statement coverage, not branch coverage. These are local Stage 2 results; the Phase 4 frontend and browser test counts above remain historical baselines. Stage 2 remote CI results are not yet recorded here.
+The 21 AI tests are included in the 100 backend tests. Coverage percentages describe statement coverage, not branch coverage. These are local Stage 2 results; the Phase 4 frontend and browser test counts above remain historical baselines. Stage 2 was merged through PR #7. The local verification figures above are retained as a historical baseline.
+
+### Phase 5 — Stage 3 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 127 passed |
+| AI unit tests | 48 passed |
+| Document loading and validation tests | 11 passed |
+| Chunking tests | 16 passed |
+| AI package statement coverage | 97% |
+| Document module statement coverage | 100% |
+| Chunking module statement coverage | 98% |
+| Knowledge preparation pipeline | 90 documents; 97 chunks |
+| Chunk ID uniqueness and token-limit checks | Passed |
+| Python dependency check (`python -m pip check`) | Passed |
+| Docker backend image build | Passed |
+
+The 48 AI tests are included in the 127 backend tests, including the 27 document and chunking tests. These are local results; Stage 3 remote CI and merge are not yet recorded. Coverage describes statement coverage, not branch coverage. Successful generation and automated validation do not establish that every university statement is current or factually correct.
 
 ## Project Structure
 
 | Path | Purpose |
 |---|---|
 | `src/studymatch/` | Backend, database, configuration and data pipeline |
-| `src/studymatch/ai/` | AI configuration, LLM client and system prompts |
+| `src/studymatch/ai/` | AI configuration, LLM client, system prompts, document loading and token-based chunking |
 | `frontend/` | React frontend and Playwright tests |
 | `tests/` | Backend, AI and pipeline tests |
-| `tests/ai/` | AI configuration and mock-based LLM client tests |
+| `tests/ai/` | AI configuration, mock-based LLM client, document validation and chunking tests |
 | `data/raw/` | Raw university website data |
+| `data/knowledge/` | Source knowledge documents and locally generated chunks |
 | `docker/postgres/init/` | Database schema and seed dataset |
-| `scripts/` | Deployment smoke checks |
+| `scripts/` | Deployment smoke checks and knowledge preparation script |
 | `docker-compose.yml` | Full-stack service configuration |
 | `.github/workflows/` | CI workflow |
 | `docs/` | Technical documentation and screenshots |
@@ -369,11 +435,11 @@ Phase 4 deployment changes were merged into `main` (merge commit `89b7ff0`), and
 Phase 5 is in progress:
 
 - [x] Stage 1 — AI Use Case & Architecture Design (merged in PR #6)
-- [x] Stage 2 — LLM Integration (implementation and local validation complete; remote CI and merge pending)
-- [ ] Stage 3 — Knowledge Base Preparation
+- [x] Stage 2 — LLM Integration (merged in PR #7)
+- [ ] Stage 3 — Knowledge Base Preparation (implementation and local tests complete; final review, PR and merge pending)
 - [ ] Subsequent stages — Embeddings, vector retrieval, RAG, agent tool calling, API and frontend integration, evaluation and final documentation
 
-The initial LLM integration is implemented and locally verified. Retrieval-augmented generation, agent tool calling and the AI chat interface are not yet available.
+The initial LLM integration and local knowledge preparation pipeline are implemented and tested. Embedding generation, vector retrieval, retrieval-augmented generation, agent tool calling and the AI chat interface are not yet available.
 
 ## Author
 

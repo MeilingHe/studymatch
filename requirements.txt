@@ -27,3 +27,4 @@ starlette==1.6.0
 httpx==0.29.0
 pytest-cov==7.1.0
 openai==3.72.0
+tiktoken==0.14.0
