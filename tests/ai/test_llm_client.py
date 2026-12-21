@@ -1,4 +1,4 @@
-
+import json
 from unittest.mock import Mock
 
 import httpx
@@ -154,3 +154,34 @@ def test_api_status_error(
 
     with pytest.raises(LLMError, match=expected_message):
         llm_client.generate("Hello")
+
+def test_generate_with_retrieved_context(
+    llm_client,
+    mock_client,
+):
+    mock_client.responses.create.return_value = Mock(
+        status="completed",
+        output_text="Grounded answer [S1].",
+    )
+
+    context = [
+        {
+            "source_id": "S1",
+            "text": "a" * 2500,
+        }
+    ]
+
+    answer = llm_client.generate(
+        "What are the requirements?",
+        system_prompt="Use the provided evidence.",
+        context=context,
+    )
+
+    assert answer == "Grounded answer [S1]."
+
+    kwargs = mock_client.responses.create.call_args.kwargs
+    payload = json.loads(kwargs["input"])
+
+    assert payload["question"] == "What are the requirements?"
+    assert payload["sources"] == context
+    assert kwargs["instructions"] == "Use the provided evidence."

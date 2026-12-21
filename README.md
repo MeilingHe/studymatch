@@ -16,9 +16,9 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation and semantic vector search.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation, semantic vector search and retrieval-augmented answer generation.
 
-**Engineering verification:** Phase 5, Stage 4 local validation passed all 143 backend tests (including 64 AI tests), with 96% AI package statement coverage. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
+**Engineering verification:** Phase 5, Stage 5 local validation passed all 168 backend tests (including 89 AI tests), with 97% AI package statement coverage. Seven real RAG smoke tests completed with the expected behaviour. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
 
 **Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
@@ -67,6 +67,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 - Responsive desktop, tablet and mobile layouts, with loading, error and empty states.
 - Source links and last-checked timestamps for data traceability.
 - Command-line semantic search of university knowledge documents, with source metadata, Top-K selection and optional program filtering.
+- Command-line RAG question answering and cross-program comparison with source citations, structured JSON output and explicit insufficient-evidence responses.
 
 ### Software engineering
 
@@ -86,6 +87,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 | Backend API | FastAPI, Uvicorn |
 | AI integration | OpenAI Python SDK (native), Responses API, configurable LLM |
 | AI knowledge preparation | JSON, JSONL, Pydantic, tiktoken |
+| Retrieval-Augmented Generation | Custom retriever and RAG service, bounded context, citation validation |
 | ORM and database driver | SQLAlchemy, Psycopg 3 |
 | Data validation and configuration | Pydantic, Pydantic Settings |
 | Database | PostgreSQL 17, pgvector |
@@ -117,9 +119,16 @@ flowchart LR
     Ingest -->|Chunks + vectors| DB
     Search[Semantic search CLI] -->|Query embedding| OpenAI
     Search -->|Cosine similarity| DB
+    Ask[RAG question-answering CLI] --> Retriever[RAG retriever]
+    Retriever -->|Query embedding| OpenAI
+    Retriever -->|Cosine similarity| DB
+    Retriever --> Context[Filtered, bounded source context]
+    Context --> RAG[RAG service]
+    RAG -->|Question + sources| LLM[OpenAI Responses API]
+    LLM --> Citations[Citation validation and answer]
 ```
 
-The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the structured data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser. The AI knowledge pipeline is currently available through local Python scripts: it prepares documents, generates embeddings and retrieves relevant chunks from pgvector. The existing LLM client is not yet connected to this retrieval pipeline.
+The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the structured data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser. The AI knowledge pipeline is currently available through local Python scripts: it prepares documents, generates embeddings and retrieves relevant chunks from pgvector. The RAG service connects this retrieval pipeline to the existing LLM client and returns answers with source references. The AI REST endpoint and frontend chat interface are not implemented yet.
 
 For the data model, request flow and engineering decisions, see [Architecture Documentation](docs/architecture.md).
 
@@ -240,7 +249,7 @@ Both endpoints return HTTP 200 when the application and database are operational
 
 ## AI Integration
 
-StudyMatch integrates the OpenAI Responses API through the native OpenAI Python SDK as the foundation for its AI Assistant. The initial LLM integration is available through the Python backend client; the AI REST endpoint and chat interface are not implemented yet.
+StudyMatch integrates the OpenAI Responses API through the native OpenAI Python SDK as the foundation for its AI Assistant. The LLM client and custom RAG pipeline are available through local Python scripts; the AI REST endpoint and chat interface are not implemented yet.
 
 ### Configuration
 
@@ -254,7 +263,7 @@ OPENAI_MAX_RETRIES=2
 OPENAI_MAX_OUTPUT_TOKENS=1024
 ```
 
-The API key is optional for existing non-AI functionality but required for real LLM requests and embedding generation or semantic search. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
+The API key is optional for existing non-AI functionality but required for real LLM requests, embedding generation, semantic search and RAG question answering. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
 
 ### Implemented Features
 
@@ -269,6 +278,10 @@ The API key is optional for existing non-AI functionality but required for real 
 - Batched OpenAI embedding generation with vector validation.
 - PostgreSQL vector storage with pgvector and transactional knowledge replacement.
 - Semantic similarity search with a configurable Top-K and optional program ID filter.
+- Custom retriever with a similarity threshold and optional program-specific retrieval.
+- Bounded RAG context with source identifiers, validated citations and insufficient-evidence handling.
+- Backward-compatible LLM client that accepts retrieved context separately from developer-controlled instructions.
+- Human-readable and JSON command-line answers.
 
 ### Knowledge Base Preparation
 
@@ -362,7 +375,7 @@ Generate and store embeddings:
 python scripts/embed_knowledge.py
 ```
 
-The ingestion pipeline validates program relationships, generates embeddings in batches and atomically replaces the stored knowledge snapshot. The development run stored 97 chunks using 1536-dimensional embeddings. Source URLs and document metadata are preserved for subsequent RAG-based answer generation.
+The ingestion pipeline validates program relationships, generates embeddings in batches and atomically replaces the stored knowledge snapshot. The development run stored 97 chunks using 1536-dimensional embeddings. Source URLs and document metadata are preserved for RAG-based answer generation.
 
 Embedding ingestion makes real API requests and may incur charges. It is not automatically executed during Docker startup or automated tests. Run ingestion again only when a refresh is needed. The generated chunk file and database vectors are reproducible from the version-controlled source documents and are not committed as generated artifacts.
 
@@ -387,6 +400,85 @@ python scripts/search_knowledge.py \
 Replace the example program ID with a valid ID from the database. The CLI returns ranked chunks with similarity scores, program information, source URLs and text. Query embedding generation makes a real API request.
 
 Manual smoke tests verified English and German queries, cross-language retrieval, Top-K selection and program-specific filtering. Ranking quality is not yet fully evaluated; semantic search may retrieve overlapping chunks or related programs. This CLI retrieves evidence rather than generating a final answer.
+
+### Retrieval-Augmented Generation (RAG)
+
+StudyMatch implements a custom Retrieval-Augmented Generation pipeline using OpenAI text embeddings, PostgreSQL with pgvector, and the OpenAI Responses API. The pipeline retrieves relevant knowledge chunks from the university knowledge base and supplies them to the language model as context.
+
+#### RAG Workflow
+
+1. Validate the user's question.
+2. Generate a query embedding.
+3. Retrieve relevant chunks using cosine similarity search, optionally restricted to a program.
+4. Filter chunks using a configurable similarity threshold.
+5. Construct bounded context with source identifiers.
+6. Generate an evidence-grounded answer using the LLM.
+7. Validate citations and attach original source references.
+
+#### RAG Configuration
+
+| Setting | Value |
+|---|---|
+| Generation model (local configuration) | `gpt-6.1-terra` |
+| Embedding model | `text-embedding-3-small` |
+| Default Top-K | 5 |
+| Initial minimum similarity | 0.30 |
+| Citation format | Source identifiers, e.g. `[S1]` and `[S2]` |
+| Maximum question length | 2,000 characters |
+| Maximum serialized RAG input | 32,000 characters |
+
+The similarity threshold is an initial retrieval setting, not a calibrated measure of factual accuracy. The LLM client keeps the question length limit separate from its combined input limit and passes retrieved source text as input rather than developer instructions.
+
+#### Usage
+
+From the project root, use the configured Python virtual environment, a running database with the vector schema and ingested knowledge, and a valid OpenAI API key.
+
+Ask a question:
+
+```bash
+python scripts/ask_knowledge.py \
+  "What are the admission requirements for TUM Informatics?"
+```
+
+Restrict retrieval to a particular program:
+
+```bash
+python scripts/ask_knowledge.py \
+  "What are the academic requirements?" \
+  --program-id 1
+```
+
+Return structured JSON:
+
+```bash
+python scripts/ask_knowledge.py \
+  "What are the admission requirements?" \
+  --json
+```
+
+Use a valid program ID from the database. The RAG service returns a structured answer containing a status (`answered` or `insufficient_evidence`), answer text, validated source references and retrieval statistics. Citations link to source metadata including the original URL, program ID, verification date and similarity score. Not every retrieved chunk needs to be cited, and multiple chunks may share the same source URL.
+
+When there is insufficient evidence, the system returns an explicit insufficient-evidence response. Real CLI requests may incur embedding and generation API charges.
+
+#### Reliability and Privacy
+
+- Source URLs are obtained from stored database metadata rather than invented by the LLM.
+- Generated source identifiers are checked against the supplied evidence; invalid citations are rejected.
+- Retrieved content is treated as untrusted data and kept separate from developer-controlled instructions.
+- Context size is bounded.
+- Retrieved evidence and user questions are sent to the configured external AI provider. Do not submit sensitive personal application documents or credentials.
+
+Citation validation confirms that references correspond to available evidence; it does not guarantee that each claim is supported, complete or current. The system also does not guarantee resistance to every prompt-injection attempt. Consult original university sources before making application decisions.
+
+#### RAG Testing
+
+Retriever and RAG service tests use mocked embedding clients, vector search results and LLM responses. The extended LLM client test also checks that retrieved context longer than the question limit is serialized separately without breaking the existing request format. Automated tests do not require paid API calls.
+
+```bash
+python -m pytest tests/ai/test_retriever.py tests/ai/test_rag.py tests/ai/test_llm_client.py -v
+```
+
+Seven real end-to-end smoke tests exercised English and German questions, program-specific retrieval, cross-university comparison, a future-year question, an unrelated question and a request to fabricate evidence. These checks demonstrated the expected behaviour in the tested scenarios; they are not a comprehensive accuracy or security evaluation.
 
 ### Testing
 
@@ -433,7 +525,7 @@ PY
 
 This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
 
-See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage and standalone semantic retrieval are implemented. The retrieval-augmented answer-generation pipeline, agent tool calling, AI REST endpoint and chat interface remain future work. The current LLM client does not retrieve documents or maintain conversation history.
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage, standalone semantic retrieval and retrieval-augmented answer generation are implemented. The RAG service orchestrates retrieval and calls the LLM client with the retrieved context. Agent tool calling, conversation history, the AI REST endpoint and chat interface remain future work.
 
 ## Testing & CI
 
@@ -507,21 +599,43 @@ The 48 AI tests are included in the 127 backend tests, including the 27 document
 | Docker backend image build | Passed |
 | Docker Compose startup | Database, backend and frontend started successfully |
 
-The 64 AI tests are included in the 143 backend tests. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21 using an isolated vector test database. Fresh-volume initialization and remote CI for Stage 4 are not yet verified by these results.
+The 64 AI tests are included in the 143 backend tests. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21 using an isolated vector test database. These local results are retained as a historical baseline. Stage 4 was merged through PR #9 (merge commit `e90e438`). The local run alone does not establish fresh-volume or remote CI results.
+
+### Phase 5 — Stage 5 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 168 passed |
+| AI tests | 89 passed (including vector integration) |
+| Retriever and RAG tests | 24 passed |
+| Extended LLM client test | 1 additional test passed |
+| Total LLM client tests | 12 passed |
+| Failed or skipped tests in configured local run | 0 |
+| AI package statement coverage | 97% |
+| Retriever module statement coverage | 100% |
+| RAG module statement coverage | 99% |
+| LLM client statement coverage | 91% |
+| Real RAG smoke tests | 7/7 expected behaviours |
+| CLI human-readable and JSON output | Verified |
+| Python dependency check (`python -m pip check`) | Passed |
+| Docker Compose configuration validation | Passed |
+| Docker Compose build and startup | Passed; database, backend and frontend healthy |
+
+The 89 AI tests are included in the 168 backend tests, including 25 additional tests since Stage 4. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21; Stage 5 remote CI and merge are pending. Manual RAG tests validate observed behaviours, not the factual accuracy of every admission statement or comprehensive resistance to prompt injection.
 
 ## Project Structure
 
 | Path | Purpose |
 |---|---|
 | `src/studymatch/` | Backend, database, configuration and data pipeline |
-| `src/studymatch/ai/` | AI configuration, LLM client, prompts, document loading, chunking, embeddings and vector storage |
+| `src/studymatch/ai/` | AI configuration, LLM client, prompts, document loading, chunking, embeddings, vector storage, retriever and RAG service |
 | `frontend/` | React frontend and Playwright tests |
 | `tests/` | Backend, AI and pipeline tests |
-| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking and vector integration tests |
+| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking, vector integration, retriever and RAG tests |
 | `data/raw/` | Raw university website data |
 | `data/knowledge/` | Source knowledge documents and locally generated chunks |
 | `docker/postgres/init/` | Relational schema, seed dataset and pgvector knowledge schema |
-| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion and semantic search |
+| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion, semantic search and RAG question answering |
 | `docker-compose.yml` | Full-stack service configuration |
 | `.github/workflows/` | CI workflow |
 | `docs/` | Technical documentation and screenshots |
@@ -544,7 +658,7 @@ StudyMatch is currently a portfolio MVP rather than a production service.
 
 The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities. The bundled SQL seed is a snapshot rather than a live feed. The Docker configuration is intended for local development and portfolio demonstrations, not a hardened public production deployment.
 
-University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval does not guarantee factual accuracy, exhaustive coverage or correct admission decisions.
+University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval and RAG citation validation do not guarantee factual accuracy, exhaustive coverage or correct admission decisions. The RAG assistant is currently a command-line feature, not a public API or frontend chat interface.
 
 ### Development Roadmap
 
@@ -561,10 +675,11 @@ Phase 5 is in progress:
 - [x] Stage 1 — AI Use Case & Architecture Design (merged in PR #6)
 - [x] Stage 2 — LLM Integration (merged in PR #7)
 - [x] Stage 3 — Knowledge Base Preparation (merged in PR #8)
-- [ ] Stage 4 — Embeddings & Vector Storage (implementation and local validation complete; PR and merge pending)
-- [ ] Subsequent stages — RAG answer generation, agent tool calling, API and frontend integration, evaluation and final documentation
+- [x] Stage 4 — Embeddings & Vector Storage (merged in PR #9)
+- [ ] Stage 5 — RAG Retriever & Answer Generation (implementation and local validation complete; PR and merge pending)
+- [ ] Subsequent stages — Agent tool calling, AI API and frontend integration, evaluation and final documentation
 
-The initial LLM integration, local knowledge preparation, embedding ingestion, vector storage and semantic search are implemented and tested. Retrieval-augmented answer generation, agent tool calling and the AI chat interface are not yet available.
+The LLM integration, local knowledge preparation, embedding ingestion, vector storage, semantic search and retrieval-augmented answer generation are implemented and tested. Agent tool calling, the AI REST endpoint and chat interface are not yet available.
 
 ## Author
 

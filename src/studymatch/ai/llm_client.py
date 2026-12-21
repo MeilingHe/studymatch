@@ -1,6 +1,8 @@
 
 import logging
 
+import json
+
 from openai import (
     OpenAI,
     APIError,
@@ -38,9 +40,11 @@ class LLMClient:
         )
 
     def generate(
-        self,
-        message: str,
-        system_prompt: str = SYSTEM_PROMPT,
+            self,
+            message: str,
+            system_prompt: str = SYSTEM_PROMPT,
+            *,
+            context: list[dict] | None = None,
     ) -> str:
         """Generate a text response for a user message."""
 
@@ -52,6 +56,20 @@ class LLMClient:
         if len(message) > 2000:
             raise ValueError("Message exceeds the maximum length.")
 
+        if context is None:
+            input_text = message
+        else:
+            input_text = json.dumps(
+                {
+                    "question": message,
+                    "sources": context,
+                },
+                ensure_ascii=False,
+            )
+
+            if len(input_text) > 32000:
+                raise ValueError("Combined RAG input is too large.")
+
         try:
             logger.info(
                 "Sending LLM request using model=%s",
@@ -61,7 +79,7 @@ class LLMClient:
             response = self.client.responses.create(
                 model=self.config.model,
                 instructions=system_prompt,
-                input=message,
+                input=input_text,
                 max_output_tokens=self.config.max_output_tokens,
                 store=False,
             )
