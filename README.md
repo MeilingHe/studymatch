@@ -16,9 +16,9 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration and preparation of a source-backed RAG knowledge base.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation and semantic vector search.
 
-**Engineering verification:** Phase 5, Stage 3 local validation passed all 127 backend tests (including 48 AI tests), with 97% AI package statement coverage. The knowledge preparation pipeline generated 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
+**Engineering verification:** Phase 5, Stage 4 local validation passed all 143 backend tests (including 64 AI tests), with 96% AI package statement coverage. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
 
 **Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
@@ -66,6 +66,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 - Side-by-side comparison of up to three programs.
 - Responsive desktop, tablet and mobile layouts, with loading, error and empty states.
 - Source links and last-checked timestamps for data traceability.
+- Command-line semantic search of university knowledge documents, with source metadata, Top-K selection and optional program filtering.
 
 ### Software engineering
 
@@ -87,11 +88,12 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 | AI knowledge preparation | JSON, JSONL, Pydantic, tiktoken |
 | ORM and database driver | SQLAlchemy, Psycopg 3 |
 | Data validation and configuration | Pydantic, Pydantic Settings |
-| Database | PostgreSQL 17 |
+| Database | PostgreSQL 17, pgvector |
+| Embeddings and vector search | OpenAI Embeddings API, pgvector, cosine similarity |
 | Frontend | React, TypeScript, Vite, CSS |
 | Client-side routing | React Router |
 | Backend testing | Pytest, HTTPX, pytest-cov |
-| Backend test database | SQLite (in-memory) |
+| Backend test database | SQLite (in-memory); isolated PostgreSQL with pgvector for vector integration tests |
 | Frontend testing | Vitest, React Testing Library, MSW |
 | End-to-end testing | Playwright (Chromium, Firefox, WebKit) |
 | Containerization | Docker, Docker Compose |
@@ -106,12 +108,18 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 flowchart LR
     Browser -->|localhost:8080| Nginx[React / Nginx]
     Nginx -->|/api/v1| API[FastAPI / Uvicorn]
-    API --> DB[(PostgreSQL 17)]
+    API --> DB[(PostgreSQL 17 + pgvector)]
     Pipeline[Python data pipeline] --> DB
-    Seed[01-init.sql] -. first initialization .-> DB
+    Seed[01-init.sql + 02-knowledge.sql] -. first initialization .-> DB
+    Docs[Knowledge documents] --> Prepare[Local preparation script]
+    Prepare --> Ingest[Embedding ingestion script]
+    Ingest -->|Text embeddings| OpenAI[OpenAI Embeddings API]
+    Ingest -->|Chunks + vectors| DB
+    Search[Semantic search CLI] -->|Query embedding| OpenAI
+    Search -->|Cosine similarity| DB
 ```
 
-The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser.
+The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the structured data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser. The AI knowledge pipeline is currently available through local Python scripts: it prepares documents, generates embeddings and retrieves relevant chunks from pgvector. The existing LLM client is not yet connected to this retrieval pipeline.
 
 For the data model, request flow and engineering decisions, see [Architecture Documentation](docs/architecture.md).
 
@@ -144,7 +152,7 @@ docker compose up -d --build --wait --wait-timeout 120
 docker compose ps
 ```
 
-A new PostgreSQL volume automatically initializes the schema and loads 18 programs and nine universities from the bundled SQL seed. No scraping is required at startup.
+A new PostgreSQL volume runs the bundled initialization scripts to create the schema, load 18 programs and nine universities, and create the vector storage table. No scraping or embedding API requests are required at startup. Embedding ingestion is a separate, explicit operation. Existing database volumes require the schema update described under [Embeddings and Vector Storage](#embeddings-and-vector-storage).
 
 | Service | Default URL |
 |---|---|
@@ -246,7 +254,7 @@ OPENAI_MAX_RETRIES=2
 OPENAI_MAX_OUTPUT_TOKENS=1024
 ```
 
-The API key is optional for existing non-AI functionality but required for real LLM requests. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
+The API key is optional for existing non-AI functionality but required for real LLM requests and embedding generation or semantic search. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
 
 ### Implemented Features
 
@@ -258,6 +266,9 @@ The API key is optional for existing non-AI functionality but required for real 
 - Mock-based automated testing.
 - Source-backed knowledge documents with schema validation and token-based chunking.
 - Reproducible local preparation pipeline preserving document and source metadata.
+- Batched OpenAI embedding generation with vector validation.
+- PostgreSQL vector storage with pgvector and transactional knowledge replacement.
+- Semantic similarity search with a configurable Top-K and optional program ID filter.
 
 ### Knowledge Base Preparation
 
@@ -301,23 +312,113 @@ The local preparation run produced the following results on 2026-12-18:
 | Maximum chunk size | 500 tokens |
 | Average chunk size | 316.73 tokens |
 
-The generated chunks will be used for embedding generation and vector storage in subsequent stages. Document preparation runs locally without OpenAI API credentials or paid API calls. The tokenizer may need to download its vocabulary on first use in a fresh environment.
+The generated chunks are the input to the embedding ingestion pipeline. Document preparation runs locally without OpenAI API credentials or paid API calls. The tokenizer may need to download its vocabulary on first use in a fresh environment.
+
+### Embeddings and Vector Storage
+
+StudyMatch uses OpenAI text embeddings and pgvector to enable semantic search over its university knowledge base. The existing relational database remains the source of structured program information.
+
+#### Configuration
+
+| Setting | Value |
+|---|---|
+| Generation model (local configuration) | `gpt-6.1-terra` |
+| Embedding model | `text-embedding-3-small` |
+| Embedding dimensions | 1536 |
+| Vector database | PostgreSQL 17 with pgvector |
+| Similarity metric | Cosine similarity |
+| Default Top-K | 5 |
+| Default embedding batch size | 32 |
+
+The generation and embedding models serve different purposes. The generation model remains configurable through `OPENAI_MODEL`. If the embedding model or dimensions change, regenerate the stored vectors and update the database schema as necessary; do not mix incompatible embedding spaces.
+
+#### Database Setup
+
+The database service uses the `pgvector/pgvector:pg17` Docker image. Embeddings and chunk metadata are stored in `knowledge_chunks`, with a foreign key to `programs(id)`. The initialization scripts are `docker/postgres/init/01-init.sql` and `docker/postgres/init/02-knowledge.sql`.
+
+For an existing database volume, back up the database before changing the PostgreSQL image or schema. After starting the pgvector-compatible database service, apply the new schema manually from the project root:
+
+```bash
+docker compose exec -T db sh -c \
+  'psql -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "${POSTGRES_DB:-$POSTGRES_USER}" -f -' \
+  < docker/postgres/init/02-knowledge.sql
+```
+
+The SQL file enables the vector extension and creates the knowledge table and indexes if they do not already exist. Fresh database initialization runs both scripts in order. Retain the existing volume; do not delete it to apply the new schema.
+
+#### Knowledge Ingestion
+
+From the project root, activate the configured Python virtual environment, install the project dependencies, start the database, and configure a valid OpenAI API key in the backend environment file.
+
+Prepare the source documents:
+
+```bash
+python scripts/prepare_knowledge.py
+```
+
+Generate and store embeddings:
+
+```bash
+python scripts/embed_knowledge.py
+```
+
+The ingestion pipeline validates program relationships, generates embeddings in batches and atomically replaces the stored knowledge snapshot. The development run stored 97 chunks using 1536-dimensional embeddings. Source URLs and document metadata are preserved for subsequent RAG-based answer generation.
+
+Embedding ingestion makes real API requests and may incur charges. It is not automatically executed during Docker startup or automated tests. Run ingestion again only when a refresh is needed. The generated chunk file and database vectors are reproducible from the version-controlled source documents and are not committed as generated artifacts.
+
+#### Semantic Search
+
+Search the knowledge base using a natural-language query:
+
+```bash
+python scripts/search_knowledge.py \
+  "What are the admission requirements?"
+```
+
+Retrieve three results for a particular program:
+
+```bash
+python scripts/search_knowledge.py \
+  "Academic prerequisites" \
+  --program-id 1 \
+  --top-k 3
+```
+
+Replace the example program ID with a valid ID from the database. The CLI returns ranked chunks with similarity scores, program information, source URLs and text. Query embedding generation makes a real API request.
+
+Manual smoke tests verified English and German queries, cross-language retrieval, Top-K selection and program-specific filtering. Ranking quality is not yet fully evaluated; semantic search may retrieve overlapping chunks or related programs. This CLI retrieves evidence rather than generating a final answer.
 
 ### Testing
 
-From the project root, using the configured Python virtual environment, run the AI unit tests:
+Embedding unit tests use mocked API responses. Vector storage integration tests use synthetic vectors and a dedicated PostgreSQL database with pgvector enabled.
+
+For local integration testing, create a separate database named `studymatch_vector_test` in the PostgreSQL container, initialize it with the existing program dataset and knowledge schema, and configure `TEST_VECTOR_DATABASE_URL` using the same driver, host, port and appropriate credentials as the local development connection, but with the test database name. For example, use the following template in `src/studymatch/.env` and replace the placeholders:
+
+```dotenv
+TEST_VECTOR_DATABASE_URL=postgresql+psycopg://username:password@localhost:5432/studymatch_vector_test
+```
+
+Do not commit actual database credentials. The vector test fixture reads this setting from the environment or the backend environment file without replacing the existing SQLite configuration used by other backend tests. It checks the test database name before writes and rolls back test transactions. If the vector test database is not configured, its integration test is skipped; a skip is not a successful integration test.
+
+Run the embedding and vector tests:
+
+```bash
+python -m pytest tests/ai/test_embeddings.py tests/ai/test_vector_store.py -v
+```
+
+Run all AI tests:
 
 ```bash
 python -m pytest tests/ai/ -v
 ```
 
-To measure AI package statement coverage:
+Measure AI package statement coverage:
 
 ```bash
 python -m pytest tests/ai/ --cov=studymatch.ai --cov-report=term-missing
 ```
 
-The automated AI tests use mocks or test configuration and do not require real API credentials or consume OpenAI API credits.
+Automated AI tests do not require real OpenAI API credentials or consume OpenAI API credits.
 
 For an optional manual connection smoke test with real API credentials:
 
@@ -332,7 +433,7 @@ PY
 
 This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
 
-See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation is implemented, but embeddings, vector retrieval, RAG, agent tool calling, the AI REST endpoint and the chat interface will be implemented in subsequent stages. The current LLM client does not retrieve documents or maintain conversation history.
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage and standalone semantic retrieval are implemented. The retrieval-augmented answer-generation pipeline, agent tool calling, AI REST endpoint and chat interface remain future work. The current LLM client does not retrieve documents or maintain conversation history.
 
 ## Testing & CI
 
@@ -383,21 +484,44 @@ The 21 AI tests are included in the 100 backend tests. Coverage percentages desc
 | Python dependency check (`python -m pip check`) | Passed |
 | Docker backend image build | Passed |
 
-The 48 AI tests are included in the 127 backend tests, including the 27 document and chunking tests. These are local results; Stage 3 remote CI and merge are not yet recorded. Coverage describes statement coverage, not branch coverage. Successful generation and automated validation do not establish that every university statement is current or factually correct.
+The 48 AI tests are included in the 127 backend tests, including the 27 document and chunking tests. These local results are retained as a historical baseline. Stage 3 was merged through PR #8. Coverage describes statement coverage, not branch coverage. Successful generation and automated validation do not establish that every university statement is current or factually correct.
+
+### Phase 5 — Stage 4 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 143 passed |
+| AI tests | 64 passed (including vector integration) |
+| Embedding unit tests | 13 passed |
+| Vector storage tests | 3 passed |
+| Failed or skipped tests in configured local run | 0 |
+| AI package statement coverage | 96% |
+| Embeddings module statement coverage | 94% |
+| Vector store module statement coverage | 95% |
+| Knowledge ingestion | 97 chunks stored |
+| Embedding dimensions | 1536 |
+| Universities and programs preserved | 9 universities; 18 programs |
+| Manual semantic search checks | 7 queries completed |
+| Python dependency check (`python -m pip check`) | Passed |
+| Docker Compose configuration validation | Passed |
+| Docker backend image build | Passed |
+| Docker Compose startup | Database, backend and frontend started successfully |
+
+The 64 AI tests are included in the 143 backend tests. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21 using an isolated vector test database. Fresh-volume initialization and remote CI for Stage 4 are not yet verified by these results.
 
 ## Project Structure
 
 | Path | Purpose |
 |---|---|
 | `src/studymatch/` | Backend, database, configuration and data pipeline |
-| `src/studymatch/ai/` | AI configuration, LLM client, system prompts, document loading and token-based chunking |
+| `src/studymatch/ai/` | AI configuration, LLM client, prompts, document loading, chunking, embeddings and vector storage |
 | `frontend/` | React frontend and Playwright tests |
 | `tests/` | Backend, AI and pipeline tests |
-| `tests/ai/` | AI configuration, mock-based LLM client, document validation and chunking tests |
+| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking and vector integration tests |
 | `data/raw/` | Raw university website data |
 | `data/knowledge/` | Source knowledge documents and locally generated chunks |
-| `docker/postgres/init/` | Database schema and seed dataset |
-| `scripts/` | Deployment smoke checks and knowledge preparation script |
+| `docker/postgres/init/` | Relational schema, seed dataset and pgvector knowledge schema |
+| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion and semantic search |
 | `docker-compose.yml` | Full-stack service configuration |
 | `.github/workflows/` | CI workflow |
 | `docs/` | Technical documentation and screenshots |
@@ -420,7 +544,7 @@ StudyMatch is currently a portfolio MVP rather than a production service.
 
 The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities. The bundled SQL seed is a snapshot rather than a live feed. The Docker configuration is intended for local development and portfolio demonstrations, not a hardened public production deployment.
 
-University program information may change over time. Users should always consult the linked official university websites before making application decisions.
+University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval does not guarantee factual accuracy, exhaustive coverage or correct admission decisions.
 
 ### Development Roadmap
 
@@ -436,10 +560,11 @@ Phase 5 is in progress:
 
 - [x] Stage 1 — AI Use Case & Architecture Design (merged in PR #6)
 - [x] Stage 2 — LLM Integration (merged in PR #7)
-- [ ] Stage 3 — Knowledge Base Preparation (implementation and local tests complete; final review, PR and merge pending)
-- [ ] Subsequent stages — Embeddings, vector retrieval, RAG, agent tool calling, API and frontend integration, evaluation and final documentation
+- [x] Stage 3 — Knowledge Base Preparation (merged in PR #8)
+- [ ] Stage 4 — Embeddings & Vector Storage (implementation and local validation complete; PR and merge pending)
+- [ ] Subsequent stages — RAG answer generation, agent tool calling, API and frontend integration, evaluation and final documentation
 
-The initial LLM integration and local knowledge preparation pipeline are implemented and tested. Embedding generation, vector retrieval, retrieval-augmented generation, agent tool calling and the AI chat interface are not yet available.
+The initial LLM integration, local knowledge preparation, embedding ingestion, vector storage and semantic search are implemented and tested. Retrieval-augmented answer generation, agent tool calling and the AI chat interface are not yet available.
 
 ## Author
 
