@@ -125,3 +125,45 @@ class LLMClient:
         logger.info("LLM request completed successfully.")
 
         return answer
+
+
+    def agent_step(
+        self,
+        history: list,
+        tools: list[dict],
+        system_prompt: str,
+        *,
+        allow_tools: bool = True,
+    ):
+        """Request one step of an agent interaction."""
+
+        try:
+            response = self.client.responses.create(
+                model=self.config.model,
+                instructions=system_prompt,
+                input=history,
+                tools=tools,
+                tool_choice=(
+                    "auto" if allow_tools else "none"
+                ),
+                parallel_tool_calls=False,
+                max_output_tokens=(
+                    self.config.max_output_tokens
+                ),
+                store=False,
+                include=["reasoning.encrypted_content"],
+            )
+
+        except APIError as exc:
+            logger.error("Agent model request failed.")
+
+            raise LLMError(
+                "Agent model request failed."
+            ) from exc
+
+        if response.status != "completed":
+            raise LLMError(
+                "Agent model response was not completed."
+            )
+
+        return response

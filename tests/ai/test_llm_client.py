@@ -185,3 +185,39 @@ def test_generate_with_retrieved_context(
     assert payload["question"] == "What are the requirements?"
     assert payload["sources"] == context
     assert kwargs["instructions"] == "Use the provided evidence."
+
+
+def test_agent_step(llm_client, mock_client):
+    mock_response = Mock(
+        status="completed",
+        output=[],
+        output_text="Test response",
+    )
+
+    mock_client.responses.create.return_value = (
+        mock_response
+    )
+
+    result = llm_client.agent_step(
+        history=[
+            {"role": "user", "content": "Test"}
+        ],
+        tools=[],
+        system_prompt="Test agent instructions.",
+        allow_tools=False,
+    )
+
+    assert result is mock_response
+
+    kwargs = (
+        mock_client.responses.create
+        .call_args.kwargs
+    )
+
+    assert kwargs["tool_choice"] == "none"
+    assert kwargs["parallel_tool_calls"] is False
+    assert kwargs["store"] is False
+
+    assert kwargs["include"] == [
+        "reasoning.encrypted_content"
+    ]

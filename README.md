@@ -16,9 +16,9 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation, semantic vector search and retrieval-augmented answer generation.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation, semantic vector search, retrieval-augmented answer generation and native AI agent tool calling.
 
-**Engineering verification:** Phase 5, Stage 5 local validation passed all 168 backend tests (including 89 AI tests), with 97% AI package statement coverage. Seven real RAG smoke tests completed with the expected behaviour. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
+**Engineering verification:** Phase 5, Stage 6 local validation passed all 195 backend tests (including 116 AI tests), with 95% AI package statement coverage. The tool, agent and LLM client suites passed all 39 tests. Seven earlier real RAG smoke tests completed with the expected behaviour. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. The Phase 4 baseline includes 103 frontend tests, 57 browser test executions and four deployment smoke checks.
 
 **Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
@@ -68,6 +68,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 - Source links and last-checked timestamps for data traceability.
 - Command-line semantic search of university knowledge documents, with source metadata, Top-K selection and optional program filtering.
 - Command-line RAG question answering and cross-program comparison with source citations, structured JSON output and explicit insufficient-evidence responses.
+- Command-line AI agent with native tool calling for structured program search, details, comparison and knowledge retrieval; validated source references and execution traces.
 
 ### Software engineering
 
@@ -88,6 +89,7 @@ Explore the FastAPI REST endpoints, application health checks, database readines
 | AI integration | OpenAI Python SDK (native), Responses API, configurable LLM |
 | AI knowledge preparation | JSON, JSONL, Pydantic, tiktoken |
 | Retrieval-Augmented Generation | Custom retriever and RAG service, bounded context, citation validation |
+| AI agent and tool calling | Native OpenAI Responses API function calling, Pydantic tool arguments, bounded execution loop |
 | ORM and database driver | SQLAlchemy, Psycopg 3 |
 | Data validation and configuration | Pydantic, Pydantic Settings |
 | Database | PostgreSQL 17, pgvector |
@@ -126,9 +128,17 @@ flowchart LR
     Context --> RAG[RAG service]
     RAG -->|Question + sources| LLM[OpenAI Responses API]
     LLM --> Citations[Citation validation and answer]
+    AgentCLI[AI agent CLI] --> Agent[Agent service]
+    Agent -->|Question and tool schemas| LLM
+    LLM -->|Function call or final answer| Agent
+    Agent -->|Validated arguments| Tools[Read-only tool executor]
+    Tools -->|Structured queries| DB
+    Tools -->|Knowledge retrieval| Retriever
+    Tools -->|Results and source IDs| Agent
+    Agent --> Citations
 ```
 
-The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the structured data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser. The AI knowledge pipeline is currently available through local Python scripts: it prepares documents, generates embeddings and retrieves relevant chunks from pgvector. The RAG service connects this retrieval pipeline to the existing LLM client and returns answers with source references. The AI REST endpoint and frontend chat interface are not implemented yet.
+The Python pipeline collects and imports university data into PostgreSQL. FastAPI exposes the structured data through a REST API. Nginx serves the compiled React application and proxies API requests to FastAPI; React executes in the browser. The AI knowledge pipeline is currently available through local Python scripts: it prepares documents, generates embeddings and retrieves relevant chunks from pgvector. The RAG service connects this retrieval pipeline to the existing LLM client and returns answers with source references. The CLI agent dynamically selects read-only tools, combines structured database results with semantic retrieval and validates the final citations. The AI REST endpoint and frontend chat interface are not implemented yet.
 
 For the data model, request flow and engineering decisions, see [Architecture Documentation](docs/architecture.md).
 
@@ -249,7 +259,7 @@ Both endpoints return HTTP 200 when the application and database are operational
 
 ## AI Integration
 
-StudyMatch integrates the OpenAI Responses API through the native OpenAI Python SDK as the foundation for its AI Assistant. The LLM client and custom RAG pipeline are available through local Python scripts; the AI REST endpoint and chat interface are not implemented yet.
+StudyMatch integrates the OpenAI Responses API through the native OpenAI Python SDK as the foundation for its AI Assistant. The LLM client, custom RAG pipeline and native tool-calling agent are available through local Python scripts; the AI REST endpoint and chat interface are not implemented yet.
 
 ### Configuration
 
@@ -263,7 +273,7 @@ OPENAI_MAX_RETRIES=2
 OPENAI_MAX_OUTPUT_TOKENS=1024
 ```
 
-The API key is optional for existing non-AI functionality but required for real LLM requests, embedding generation, semantic search and RAG question answering. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
+The API key is optional for existing non-AI functionality but required for real LLM requests, embedding generation, semantic search, RAG question answering and real agent requests. Keep the actual key out of Git, Docker build contexts, frontend code and logs. These are example settings; model availability may change, and the model can be replaced through configuration without changing the LLM client.
 
 ### Implemented Features
 
@@ -282,6 +292,8 @@ The API key is optional for existing non-AI functionality but required for real 
 - Bounded RAG context with source identifiers, validated citations and insufficient-evidence handling.
 - Backward-compatible LLM client that accepts retrieved context separately from developer-controlled instructions.
 - Human-readable and JSON command-line answers.
+- Native function calling with a predefined read-only tool registry, validated arguments, bounded execution and request-scoped source IDs.
+- Explicit refusal protocol for unauthorized database modifications without requiring citations for the predefined refusal.
 
 ### Knowledge Base Preparation
 
@@ -480,6 +492,89 @@ python -m pytest tests/ai/test_retriever.py tests/ai/test_rag.py tests/ai/test_l
 
 Seven real end-to-end smoke tests exercised English and German questions, program-specific retrieval, cross-university comparison, a future-year question, an unrelated question and a request to fabricate evidence. These checks demonstrated the expected behaviour in the tested scenarios; they are not a comprehensive accuracy or security evaluation.
 
+### AI Agent and Tool Calling
+
+StudyMatch implements a native tool-calling AI agent using the OpenAI Responses API. The agent dynamically selects and executes predefined read-only tools to answer questions about Computer Science-related master's programs at TU9 universities. It combines structured PostgreSQL queries with semantic knowledge retrieval using pgvector.
+
+#### Available Tools
+
+| Tool | Responsibility |
+|---|---|
+| `search_programs` | Search and filter master's programs |
+| `get_program_details` | Retrieve structured program information |
+| `compare_programs` | Compare two or three programs |
+| `retrieve_knowledge` | Retrieve relevant knowledge chunks |
+
+#### Agent Workflow
+
+1. Receive and validate the user's question.
+2. Send the question and tool definitions to the LLM.
+3. Receive and validate requested function arguments.
+4. Execute the corresponding Python tool.
+5. Return the tool result to the LLM, retaining source metadata separately.
+6. Repeat within the configured execution limit.
+7. Generate a final answer with validated source references, or return an explicit fallback/refusal when appropriate.
+
+#### Agent Configuration
+
+| Setting | Value |
+|---|---|
+| Generation model (local configuration) | `gpt-6.1-terra` |
+| Agent implementation | Native OpenAI Python SDK |
+| Default maximum tool calls | 5 |
+| Default maximum LLM steps | 6 (including the final answer step; transport retries may add API requests) |
+| Parallel tool calls | Rejected by the agent; one tool call per step |
+| Tool argument validation | Pydantic |
+
+The generation model remains configurable through `OPENAI_MODEL`. The execution limits above apply to one agent interaction, not to the total HTTP attempts made by the underlying client.
+
+#### Agent Usage
+
+From the project root, activate the configured Python virtual environment, start PostgreSQL, ensure the vector schema and knowledge embeddings are available, and configure a valid OpenAI API key.
+
+Run the AI agent:
+
+```bash
+python scripts/run_agent.py \
+  "Find English-taught master's programs and explain their admission requirements."
+```
+
+Return the complete structured response:
+
+```bash
+python scripts/run_agent.py \
+  "Compare TUM and RWTH Informatics." \
+  --json
+```
+
+The response contains the generated answer, validated source references, execution status, successful tool names and a trace of tool execution attempts. Factual answers require valid source identifiers. Original URLs are resolved from stored source metadata rather than generated by the model.
+
+For unauthorized database write requests, the agent's prompt instructs the model to return a dedicated refusal token. The application maps the token to a fixed refusal message with no citations, retaining the existing `insufficient_evidence` status for compatibility. The read-only tool registry is the application-level restriction on database operations; the refusal prompt is not a security boundary.
+
+Real agent requests may incur generation and, when knowledge retrieval is used, embedding API charges. User questions and relevant retrieved information are sent to the configured external AI provider.
+
+#### Agent Reliability
+
+- Explicit read-only tool registry and strict function schemas.
+- Application-side argument validation and parameterized database queries.
+- Bounded tool execution loop; unexpected parallel tool calls are rejected.
+- Application-controlled source references; missing or invalid citations and unexpected URLs are rejected for factual answers.
+- Explicit insufficient-evidence and unauthorized-operation refusal handling.
+- Independent request-scoped agent state and source IDs; no persistent conversational memory yet.
+
+Citation checks validate reference identifiers, not the correctness of every claim. These safeguards are not a comprehensive security or prompt-injection guarantee.
+
+#### Agent Testing
+
+Tool execution and agent orchestration are tested with mocked language model responses, database fixtures and knowledge retrieval. Automated tests do not require paid API calls.
+
+```bash
+python -m pytest tests/ai/test_tools.py tests/ai/test_agent.py tests/ai/test_llm_client.py -v
+python -m pytest tests/ai/ -v
+```
+
+The Stage 6 local run passed 16 tool tests, 10 agent tests and 13 LLM client tests. A dedicated automated regression test for the new database-write refusal branch is recommended; it is not included in the recorded test counts.
+
 ### Testing
 
 Embedding unit tests use mocked API responses. Vector storage integration tests use synthetic vectors and a dedicated PostgreSQL database with pgvector enabled.
@@ -525,7 +620,7 @@ PY
 
 This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
 
-See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage, standalone semantic retrieval and retrieval-augmented answer generation are implemented. The RAG service orchestrates retrieval and calls the LLM client with the retrieved context. Agent tool calling, conversation history, the AI REST endpoint and chat interface remain future work.
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage, standalone semantic retrieval and retrieval-augmented answer generation are implemented. The RAG service orchestrates retrieval and calls the LLM client with the retrieved context. Native agent tool calling is also implemented. Persistent conversation history, the AI REST endpoint and chat interface remain future work.
 
 ## Testing & CI
 
@@ -621,21 +716,42 @@ The 64 AI tests are included in the 143 backend tests. Coverage describes statem
 | Docker Compose configuration validation | Passed |
 | Docker Compose build and startup | Passed; database, backend and frontend healthy |
 
-The 89 AI tests are included in the 168 backend tests, including 25 additional tests since Stage 4. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21; Stage 5 remote CI and merge are pending. Manual RAG tests validate observed behaviours, not the factual accuracy of every admission statement or comprehensive resistance to prompt injection.
+The 89 AI tests are included in the 168 backend tests, including 25 additional tests since Stage 4. Coverage describes statement coverage, not branch coverage. These are local results from 2026-12-21, retained as a historical baseline. Stage 5 implementation was subsequently merged into main. Manual RAG tests validate observed behaviours, not the factual accuracy of every admission statement or comprehensive resistance to prompt injection.
+
+### Phase 5 — Stage 6 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 195 passed |
+| AI tests | 116 passed (including vector integration) |
+| Tool tests | 16 passed |
+| Agent tests | 10 passed |
+| LLM client tests | 13 passed |
+| Combined tool, agent and LLM client tests | 39 passed |
+| Failed or skipped tests in configured local run | 0 |
+| AI package statement coverage | 95% |
+| Agent module statement coverage | 95% |
+| Tool module statement coverage | 93% |
+| LLM client statement coverage | 86% |
+| Python dependency check (`python -m pip check`) | Passed |
+| Docker Compose configuration validation | Passed |
+| Docker Compose build and startup | Passed; database, backend and frontend healthy |
+
+The 116 AI tests are included in the 195 backend tests; the 39 combined tests are included in the AI total. These are local results from 2026-12-22, not remote CI results. Coverage describes statement coverage, not branch coverage. The recorded agent tests cover tool orchestration, insufficient evidence, invalid answers/citations, tool limits and invalid tool feedback. A dedicated automated regression test for the database-write refusal branch remains recommended. Stage 6 documentation, PR and merge are in progress.
 
 ## Project Structure
 
 | Path | Purpose |
 |---|---|
 | `src/studymatch/` | Backend, database, configuration and data pipeline |
-| `src/studymatch/ai/` | AI configuration, LLM client, prompts, document loading, chunking, embeddings, vector storage, retriever and RAG service |
+| `src/studymatch/ai/` | AI configuration, LLM client, prompts, document loading, chunking, embeddings, vector storage, retriever, RAG service, tool executor and agent service |
 | `frontend/` | React frontend and Playwright tests |
 | `tests/` | Backend, AI and pipeline tests |
-| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking, vector integration, retriever and RAG tests |
+| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking, vector integration, retriever, RAG, tool and agent tests |
 | `data/raw/` | Raw university website data |
 | `data/knowledge/` | Source knowledge documents and locally generated chunks |
 | `docker/postgres/init/` | Relational schema, seed dataset and pgvector knowledge schema |
-| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion, semantic search and RAG question answering |
+| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion, semantic search, RAG question answering and agent CLI |
 | `docker-compose.yml` | Full-stack service configuration |
 | `.github/workflows/` | CI workflow |
 | `docs/` | Technical documentation and screenshots |
@@ -645,7 +761,7 @@ The 89 AI tests are included in the 168 backend tests, including 25 additional t
 | Document | Contents |
 |---|---|
 | [Architecture](docs/architecture.md) | System design, data flow and engineering decisions |
-| [AI Architecture](docs/ai-architecture.md) | AI use cases, architecture and planned RAG and agent integration |
+| [AI Architecture](docs/ai-architecture.md) | AI use cases, architecture and RAG/agent integration design |
 | [Testing and CI](docs/testing.md) | Testing strategy, results and commands |
 | [Deployment](docs/deployment.md) | Installation, local development, configuration and operations |
 | [Frontend](frontend/README.md) | Frontend development, build and testing workflows |
@@ -658,7 +774,7 @@ StudyMatch is currently a portfolio MVP rather than a production service.
 
 The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities. The bundled SQL seed is a snapshot rather than a live feed. The Docker configuration is intended for local development and portfolio demonstrations, not a hardened public production deployment.
 
-University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval and RAG citation validation do not guarantee factual accuracy, exhaustive coverage or correct admission decisions. The RAG assistant is currently a command-line feature, not a public API or frontend chat interface.
+University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval and RAG citation validation do not guarantee factual accuracy, exhaustive coverage or correct admission decisions. The RAG assistant and tool-calling agent are currently command-line features, not a public API or frontend chat interface. The agent has no persistent conversation history.
 
 ### Development Roadmap
 
@@ -676,10 +792,11 @@ Phase 5 is in progress:
 - [x] Stage 2 — LLM Integration (merged in PR #7)
 - [x] Stage 3 — Knowledge Base Preparation (merged in PR #8)
 - [x] Stage 4 — Embeddings & Vector Storage (merged in PR #9)
-- [ ] Stage 5 — RAG Retriever & Answer Generation (implementation and local validation complete; PR and merge pending)
-- [ ] Subsequent stages — Agent tool calling, AI API and frontend integration, evaluation and final documentation
+- [x] Stage 5 — RAG Retriever & Answer Generation (merged into main)
+- [ ] Stage 6 — AI Agent & Tool Calling (implementation and local validation complete; documentation, PR and merge in progress)
+- [ ] Subsequent stages — AI API and frontend integration, evaluation and final documentation
 
-The LLM integration, local knowledge preparation, embedding ingestion, vector storage, semantic search and retrieval-augmented answer generation are implemented and tested. Agent tool calling, the AI REST endpoint and chat interface are not yet available.
+The LLM integration, local knowledge preparation, embedding ingestion, vector storage, semantic search, retrieval-augmented answer generation and native agent tool calling are implemented and tested. The AI REST endpoint and chat interface are not yet available.
 
 ## Author
 
