@@ -7,6 +7,7 @@ from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from studymatch.api.health import router as health_router
 from studymatch.api.programs import router as programs_router
 from studymatch.api.universities import router as universities_router
+from studymatch.api.ai import router as ai_router
 from studymatch.core.config import get_settings
 from studymatch.core.logging_config import configure_logging
 from studymatch.core.middleware import log_requests
@@ -71,6 +72,11 @@ app.include_router(
 
 app.include_router(
     universities_router,
+    prefix="/api/v1",
+)
+
+app.include_router(
+    ai_router,
     prefix="/api/v1",
 )
 
