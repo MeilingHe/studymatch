@@ -1,0 +1,269 @@
+{
+  "summary": {
+    "total_cases": 15,
+    "top_k": 5,
+    "hit_rate_at_k": 1.0,
+    "recall_at_k": 0.9833333333333333,
+    "mrr_at_k": 0.95
+  },
+  "results": [
+    {
+      "id": "R001",
+      "question": "What are the admission requirements for TUM Informatics?",
+      "retrieved_ids": [
+        "tum-informatik-msc-admission-001",
+        "tum-informatik-msc-admission-000",
+        "tum-informatik-msc-application-000",
+        "tum-data-engineering-analytics-msc-admission-000",
+        "tum-data-engineering-analytics-msc-admission-001"
+      ],
+      "relevant_ids": [
+        "tum-informatik-msc-admission-000",
+        "tum-informatik-msc-admission-001",
+        "tum-informatik-msc-language-000",
+        "tum-informatik-msc-application-000"
+      ],
+      "hit": 1.0,
+      "recall": 0.75,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R002",
+      "question": "What language certificates are required for TUM Informatics?",
+      "retrieved_ids": [
+        "tum-informatik-msc-language-000",
+        "tum-informatik-msc-application-000",
+        "tum-data-engineering-analytics-msc-language-000",
+        "tum-informatik-msc-admission-001",
+        "tu-darmstadt-informatik-msc-language-000"
+      ],
+      "relevant_ids": [
+        "tum-informatik-msc-language-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R003",
+      "question": "How many credits in mathematics, computer science fundamentals and additional computer science coursework are required for the Computer Science master's at TU Berlin?",
+      "retrieved_ids": [
+        "tu-berlin-computer-science-msc-curriculum-000",
+        "tu-berlin-computer-engineering-msc-curriculum-000",
+        "tu-berlin-computer-science-msc-language-000",
+        "tu-berlin-computer-science-msc-admission-000",
+        "tu-berlin-computer-engineering-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "tu-berlin-computer-science-msc-admission-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 0.25
+    },
+    {
+      "id": "R004",
+      "question": "Which academic subject areas are assessed for admission to Software Systems Engineering at RWTH Aachen, and what is the maximum permitted credit deficit?",
+      "retrieved_ids": [
+        "rwth-aachen-software-systems-engineering-msc-admission-000",
+        "rwth-aachen-software-systems-engineering-msc-application-000",
+        "rwth-aachen-informatik-msc-admission-000",
+        "rwth-aachen-software-systems-engineering-msc-language-000",
+        "rwth-aachen-software-systems-engineering-msc-overview-000"
+      ],
+      "relevant_ids": [
+        "rwth-aachen-software-systems-engineering-msc-admission-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R005",
+      "question": "Welche fachlichen Zugangsvoraussetzungen gelten für das Informatikprofil und das Mathematikprofil im Master Data Science an der TU Braunschweig?",
+      "retrieved_ids": [
+        "tu-braunschweig-data-science-msc-admission-000",
+        "tu-braunschweig-data-science-msc-overview-000",
+        "tu-braunschweig-informatik-msc-admission-000",
+        "tu-darmstadt-informatik-msc-admission-000",
+        "tu-dresden-medieninformatik-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "tu-braunschweig-data-science-msc-admission-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R006",
+      "question": "Welche Deutschzertifikate werden für den Master Informatik an der Universität Stuttgart anerkannt?",
+      "retrieved_ids": [
+        "uni-stuttgart-informatik-msc-language-000",
+        "uni-stuttgart-software-engineering-msc-language-000",
+        "tu-darmstadt-informatik-msc-language-000",
+        "tu-braunschweig-informatik-msc-language-000",
+        "uni-stuttgart-informatik-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "uni-stuttgart-informatik-msc-language-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R007",
+      "question": "What English proficiency level and IELTS scores are required for the Computer Science master's at TU Dresden starting in summer semester 2027?",
+      "retrieved_ids": [
+        "tu-dresden-computer-science-msc-language-000",
+        "tu-dresden-computer-science-msc-admission-000",
+        "tu-berlin-computer-science-msc-language-000",
+        "tu-braunschweig-data-science-msc-language-000",
+        "tu-berlin-computer-engineering-msc-language-000"
+      ],
+      "relevant_ids": [
+        "tu-dresden-computer-science-msc-language-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R008",
+      "question": "Welche drei sicherheitsspezifischen Wahlkataloge gibt es im Master IT Security an der TU Darmstadt, und wie viele CP sind darin zu erwerben?",
+      "retrieved_ids": [
+        "tu-darmstadt-it-security-msc-curriculum-000",
+        "tu-darmstadt-it-security-msc-overview-000",
+        "tu-darmstadt-it-security-msc-admission-000",
+        "tu-darmstadt-informatik-msc-curriculum-000",
+        "tu-darmstadt-it-security-msc-application-000"
+      ],
+      "relevant_ids": [
+        "tu-darmstadt-it-security-msc-curriculum-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R009",
+      "question": "How many credits can an optional industrial internship count for in the Technische Informatik master's at Leibniz University Hannover?",
+      "retrieved_ids": [
+        "luh-technische-informatik-msc-curriculum-000",
+        "luh-informatik-msc-curriculum-000",
+        "luh-informatik-msc-overview-000",
+        "luh-technische-informatik-msc-admission-000",
+        "luh-technische-informatik-msc-overview-000"
+      ],
+      "relevant_ids": [
+        "luh-technische-informatik-msc-curriculum-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R010",
+      "question": "Which modules are compulsory in TUM's Data Engineering and Analytics master's, and how are the 120 ECTS distributed?",
+      "retrieved_ids": [
+        "tum-data-engineering-analytics-msc-curriculum-000",
+        "tu-dresden-computer-science-msc-curriculum-000",
+        "tum-informatik-msc-curriculum-000",
+        "tum-data-engineering-analytics-msc-overview-000",
+        "tum-data-engineering-analytics-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "tum-data-engineering-analytics-msc-curriculum-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R011",
+      "question": "Welche Bewerber für den Master Software Engineering an der Universität Stuttgart benötigen das fachspezifische Zusatzformular nicht?",
+      "retrieved_ids": [
+        "uni-stuttgart-software-engineering-msc-application-000",
+        "uni-stuttgart-software-engineering-msc-admission-000",
+        "uni-stuttgart-software-engineering-msc-language-000",
+        "uni-stuttgart-informatik-msc-application-000",
+        "uni-stuttgart-software-engineering-msc-curriculum-000"
+      ],
+      "relevant_ids": [
+        "uni-stuttgart-software-engineering-msc-application-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R012",
+      "question": "How should applicants who need a VPD obtain and submit it for the Informatik master's at Leibniz University Hannover, and how much processing time should they allow?",
+      "retrieved_ids": [
+        "luh-informatik-msc-application-000",
+        "luh-technische-informatik-msc-application-000",
+        "tu-berlin-computer-engineering-msc-application-000",
+        "tu-braunschweig-informatik-msc-application-000",
+        "luh-informatik-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "luh-informatik-msc-application-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R013",
+      "question": "In welcher Sprache dürfen Modulbeschreibungen für die Bewerbung zum Master Medieninformatik an der TU Dresden eingereicht werden, und sind Links zu offiziellen Hochschulunterlagen ausreichend?",
+      "retrieved_ids": [
+        "tu-dresden-medieninformatik-msc-application-000",
+        "tu-dresden-computer-science-msc-application-000",
+        "tu-darmstadt-informatik-msc-application-000",
+        "tu-dresden-medieninformatik-msc-language-000",
+        "tu-dresden-medieninformatik-msc-curriculum-000"
+      ],
+      "relevant_ids": [
+        "tu-dresden-medieninformatik-msc-application-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R014",
+      "question": "How does KIT's Computational and Data Science master's combine data science and computational science when addressing real-world problems?",
+      "retrieved_ids": [
+        "kit-computational-data-science-msc-overview-000",
+        "kit-computational-data-science-msc-curriculum-000",
+        "kit-informatik-msc-overview-000",
+        "kit-computational-data-science-msc-admission-000",
+        "kit-computational-data-science-msc-admission-001"
+      ],
+      "relevant_ids": [
+        "kit-computational-data-science-msc-overview-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    },
+    {
+      "id": "R015",
+      "question": "What career and doctoral study opportunities does the Informatik master's at RWTH Aachen prepare graduates for?",
+      "retrieved_ids": [
+        "rwth-aachen-informatik-msc-overview-000",
+        "rwth-aachen-informatik-msc-curriculum-000",
+        "rwth-aachen-informatik-msc-admission-000",
+        "tu-braunschweig-informatik-msc-overview-000",
+        "rwth-aachen-software-systems-engineering-msc-admission-000"
+      ],
+      "relevant_ids": [
+        "rwth-aachen-informatik-msc-overview-000"
+      ],
+      "hit": 1.0,
+      "recall": 1.0,
+      "reciprocal_rank": 1.0
+    }
+  ]
+}

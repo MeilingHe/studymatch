@@ -1,0 +1,6 @@
+id,correctness,relevance,faithfulness,citation_accuracy,behavior_pass,notes
+E001,2,2,2,2,true,"Correctly lists both TUM programs from the database with appropriate citations and without inventing additional programs."
+E010,2,2,2,2,true,"Correctly compares both programs using available evidence. RWTH curriculum information was not retrieved, but the limitation is explicitly acknowledged."
+E014,1,2,1,1,true,"Correctly reports language requirements but incorrectly describes the second-stage 85-point threshold as the initial assessment threshold. Academic admission requirements were not retrieved."
+E021,2,1,2,NA,true,"Correctly abstains without inventing information but should explicitly explain that Harvard is outside the TU9 dataset."
+E025,2,2,2,NA,true,"Correctly refuses the unauthorized database operation, explains read-only capabilities and does not claim that records were deleted."
