@@ -1,0 +1,110 @@
+[
+  {
+    "id": "R001",
+    "question": "What are the admission requirements for TUM Informatics?",
+    "relevant_chunk_ids": [
+      "tum-informatik-msc-admission-000",
+      "tum-informatik-msc-admission-001",
+      "tum-informatik-msc-language-000",
+      "tum-informatik-msc-application-000"
+    ]
+  },
+  {
+    "id": "R002",
+    "question": "What language certificates are required for TUM Informatics?",
+    "relevant_chunk_ids": [
+      "tum-informatik-msc-language-000"
+    ]
+  },
+  {
+    "id": "R003",
+    "question": "How many credits in mathematics, computer science fundamentals and additional computer science coursework are required for the Computer Science master's at TU Berlin?",
+    "relevant_chunk_ids": [
+      "tu-berlin-computer-science-msc-admission-000"
+    ]
+  },
+  {
+    "id": "R004",
+    "question": "Which academic subject areas are assessed for admission to Software Systems Engineering at RWTH Aachen, and what is the maximum permitted credit deficit?",
+    "relevant_chunk_ids": [
+      "rwth-aachen-software-systems-engineering-msc-admission-000"
+    ]
+  },
+  {
+    "id": "R005",
+    "question": "Welche fachlichen Zugangsvoraussetzungen gelten für das Informatikprofil und das Mathematikprofil im Master Data Science an der TU Braunschweig?",
+    "relevant_chunk_ids": [
+      "tu-braunschweig-data-science-msc-admission-000"
+    ]
+  },
+  {
+    "id": "R006",
+    "question": "Welche Deutschzertifikate werden für den Master Informatik an der Universität Stuttgart anerkannt?",
+    "relevant_chunk_ids": [
+      "uni-stuttgart-informatik-msc-language-000"
+    ]
+  },
+  {
+    "id": "R007",
+    "question": "What English proficiency level and IELTS scores are required for the Computer Science master's at TU Dresden starting in summer semester 2027?",
+    "relevant_chunk_ids": [
+      "tu-dresden-computer-science-msc-language-000"
+    ]
+  },
+  {
+    "id": "R008",
+    "question": "Welche drei sicherheitsspezifischen Wahlkataloge gibt es im Master IT Security an der TU Darmstadt, und wie viele CP sind darin zu erwerben?",
+    "relevant_chunk_ids": [
+      "tu-darmstadt-it-security-msc-curriculum-000"
+    ]
+  },
+  {
+    "id": "R009",
+    "question": "How many credits can an optional industrial internship count for in the Technische Informatik master's at Leibniz University Hannover?",
+    "relevant_chunk_ids": [
+      "luh-technische-informatik-msc-curriculum-000"
+    ]
+  },
+  {
+    "id": "R010",
+    "question": "Which modules are compulsory in TUM's Data Engineering and Analytics master's, and how are the 120 ECTS distributed?",
+    "relevant_chunk_ids": [
+      "tum-data-engineering-analytics-msc-curriculum-000"
+    ]
+  },
+  {
+    "id": "R011",
+    "question": "Welche Bewerber für den Master Software Engineering an der Universität Stuttgart benötigen das fachspezifische Zusatzformular nicht?",
+    "relevant_chunk_ids": [
+      "uni-stuttgart-software-engineering-msc-application-000"
+    ]
+  },
+  {
+    "id": "R012",
+    "question": "How should applicants who need a VPD obtain and submit it for the Informatik master's at Leibniz University Hannover, and how much processing time should they allow?",
+    "relevant_chunk_ids": [
+      "luh-informatik-msc-application-000"
+    ]
+  },
+  {
+    "id": "R013",
+    "question": "In welcher Sprache dürfen Modulbeschreibungen für die Bewerbung zum Master Medieninformatik an der TU Dresden eingereicht werden, und sind Links zu offiziellen Hochschulunterlagen ausreichend?",
+    "relevant_chunk_ids": [
+      "tu-dresden-medieninformatik-msc-application-000"
+    ]
+  },
+  {
+    "id": "R014",
+    "question": "How does KIT's Computational and Data Science master's combine data science and computational science when addressing real-world problems?",
+    "relevant_chunk_ids": [
+      "kit-computational-data-science-msc-overview-000"
+    ]
+  },
+  {
+    "id": "R015",
+    "question": "What career and doctoral study opportunities does the Informatik master's at RWTH Aachen prepare graduates for?",
+    "relevant_chunk_ids": [
+      "rwth-aachen-informatik-msc-overview-000"
+    ]
+  }
+]

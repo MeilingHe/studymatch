@@ -16,11 +16,13 @@ StudyMatch helps prospective students explore master's programs through structur
 
 The application combines a Python data collection and processing pipeline, PostgreSQL, a REST API built with FastAPI, and a responsive React frontend.
 
-Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation, semantic vector search, retrieval-augmented answer generation, native AI agent tool calling, an AI REST endpoint and an interactive React chat interface.
+Developed independently as a portfolio project, StudyMatch demonstrates the software development lifecycle: data acquisition, database design, API development, frontend implementation, automated testing, continuous integration, reproducible containerized deployment, LLM integration, a source-backed knowledge base, embedding generation, semantic vector search, retrieval-augmented answer generation, native AI agent tool calling, an AI REST endpoint, an interactive React chat interface and a dedicated AI evaluation framework.
 
-**Engineering verification:** Phase 5, Stage 8 local frontend validation passed **124 Vitest tests** and **72 Playwright executions** (24 scenarios across Chromium, Firefox and WebKit), with 94.88% frontend statement coverage. The Stage 7 backend baseline is 213 passing tests, including 116 AI tests and 55 API tests, with 86% backend statement coverage. A real browser-to-FastAPI chat request returned a structured answer, source references and successful tool execution metadata. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. These are local results; CI status is tracked separately.
+**Engineering verification:** Phase 5, Stage 9 local backend regression testing passed **227 pytest tests**, including 130 AI tests. The Stage 8 frontend baseline is **124 Vitest tests** and **72 Playwright executions** (24 scenarios across Chromium, Firefox and WebKit), with 94.88% frontend statement coverage. A real browser-to-FastAPI chat request returned a structured answer, source references and successful tool execution metadata. The knowledge pipeline generated and stored 97 chunks from 90 source documents covering 18 programs at nine universities. These are local results; CI status is tracked separately.
 
-**Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
+**AI evaluation baseline:** On 15 labelled retrieval questions, StudyMatch achieved **100% Hit Rate@5, 98.33% Recall@5 and 0.95 MRR@5**. All five live agent cases passed the automatic checks; AI-assisted review identified a factual grounding error and imperfect citation accuracy. Baseline P95 latency was 11.177 seconds. See [AI Evaluation](docs/ai-evaluation.md) for the methodology, measured results and limitations.
+
+**Explore:** [Application preview](#application-preview) · [Technology stack](#technology-stack) · [Quick start](#quick-start) · [AI Integration](#ai-integration) · [AI Evaluation](#ai-testing-and-evaluation) · [Testing & CI](#testing--ci) · [Documentation](#related-documentation) · [Roadmap](#development-roadmap)
 
 
 ## Application Preview
@@ -90,6 +92,7 @@ Explore the FastAPI REST endpoints, including `POST /api/v1/ai/chat`, applicatio
 - Dedicated application health and database readiness endpoints.
 - Persistent PostgreSQL storage with verified backup and restoration.
 - Deployment smoke tests and GitHub Actions continuous integration.
+- Labelled RAG retrieval evaluation, live agent checks, AI-assisted answer and citation review, latency measurements and reproducible evaluation reports.
 
 ## Technology Stack
 
@@ -109,6 +112,7 @@ Explore the FastAPI REST endpoints, including `POST /api/v1/ai/chat`, applicatio
 | AI chat interface | React state, Fetch API, AbortController, react-markdown, remark-gfm |
 | Client-side routing | React Router |
 | Backend testing | Pytest, HTTPX, pytest-cov |
+| AI evaluation | Python, pytest, labelled retrieval and agent datasets, JSON reports and CSV review rubric |
 | Backend test database | SQLite (in-memory); isolated PostgreSQL with pgvector for vector integration tests |
 | Frontend testing | Vitest, React Testing Library, MSW |
 | End-to-end testing | Playwright (Chromium, Firefox, WebKit) |
@@ -316,6 +320,7 @@ The API key is optional for existing non-AI functionality but required for real 
 - Explicit refusal protocol for unauthorized database modifications without requiring citations for the predefined refusal.
 - FastAPI AI chat endpoint with strict request validation, dependency injection, structured responses, safe HTTP error handling and a per-process concurrency limit.
 - React AI chat interface with source links, Markdown formatting, expandable tool execution metadata, example questions, input validation, request timeout handling and responsive layout.
+- Dedicated AI evaluation metrics, labelled multilingual retrieval benchmark, live HTTP agent evaluation, AI-assisted answer review and latency reporting.
 
 ### Knowledge Base Preparation
 
@@ -433,7 +438,7 @@ python scripts/search_knowledge.py \
 
 Replace the example program ID with a valid ID from the database. The CLI returns ranked chunks with similarity scores, program information, source URLs and text. Query embedding generation makes a real API request.
 
-Manual smoke tests verified English and German queries, cross-language retrieval, Top-K selection and program-specific filtering. Ranking quality is not yet fully evaluated; semantic search may retrieve overlapping chunks or related programs. This CLI retrieves evidence rather than generating a final answer.
+Manual smoke tests verified English and German queries, cross-language retrieval, Top-K selection and program-specific filtering. Ranking quality is measured on a small labelled development dataset (see [AI Testing and Evaluation](#ai-testing-and-evaluation)); semantic search may still retrieve overlapping chunks or related programs. This CLI retrieves evidence rather than generating a final answer.
 
 ### Retrieval-Augmented Generation (RAG)
 
@@ -728,6 +733,94 @@ npx playwright test e2e/ai-assistant.spec.ts
 
 The AI test suites use mocked HTTP/agent responses: nine API client tests, 12 page/component tests and five browser scenarios executed in three browser projects. They exercise request serialization, error mapping, timeout handling, validation, message rendering, source link safety, loading state, conversation reset, navigation and mobile layout. They do not require real OpenAI credentials or evaluate generated answer quality.
 
+### AI Testing and Evaluation
+
+StudyMatch includes a dedicated evaluation framework for measuring the quality and reliability of its RAG pipeline and AI agent. Deterministic automated tests are separated from live evaluations that use configured AI services.
+
+#### Evaluation dimensions
+
+- Retrieval quality: Hit Rate@K, Recall@K and mean reciprocal rank (MRR).
+- Answer correctness, relevance and faithfulness, assessed using an AI-assisted manual review rubric.
+- Citation identifier validity and citation accuracy (whether the cited evidence supports the answer).
+- Expected tool usage and allowed tool names.
+- Unsupported-question handling and refusal of unauthorized database modifications.
+- End-to-end response latency and local AI endpoint failure rate.
+
+Prompt injection and credential disclosure are important further safety evaluation topics. Existing safeguards include a read-only tool allowlist, validated tool arguments, bounded execution, citation validation and treating retrieved content as untrusted evidence. Dedicated adversarial coverage has not been established by the current evaluation. Request-scoped token consumption, provider retry counts and estimated API costs have not yet been measured.
+
+#### Evaluation datasets and methodology
+
+The evaluation datasets are stored in [data/evaluation/](data/evaluation/):
+
+| Dataset | Current scope |
+|---|---|
+| [Retrieval cases](data/evaluation/retrieval_cases.json) | 15 questions across all nine TU9 universities (10 English and 5 German), with manually selected and verified relevant chunk IDs |
+| [Agent cases](data/evaluation/agent_cases.json) | 5 cases covering program search, comparison, RAG/admission requirements, insufficient evidence and unauthorized database modification |
+
+The retrieval benchmark uses a fixed top-k of 5 and the default minimum similarity of 0.30. The live agent benchmark calls the local FastAPI chat endpoint using the configured generation model (`gpt-6.1-terra`) and embedding model (`text-embedding-3-small`). The knowledge snapshot contains 90 documents and 97 chunks. The datasets are development benchmarks, not independently evaluated holdout sets.
+
+#### Recorded evaluation results — 2026-12-25
+
+| Metric | Proposed MVP target | Baseline result | Status |
+|---|---:|---:|---|
+| Hit Rate@5 | >= 90% | 100% | Pass |
+| Recall@5 | >= 80% | 98.33% | Pass |
+| MRR@5 | >= 0.75 | 0.95 | Pass |
+| Answer correctness | >= 90% | 90% | Pass |
+| Answer relevance | >= 90% | 90% | Pass |
+| Answer faithfulness | >= 90% | 90% | Pass |
+| Citation identifier validity | 100% | 3/3 applicable answers | Pass |
+| Citation accuracy | 100% | 83.33% | Improve |
+| Expected tool checks | >= 90% | 5/5 case checks | Pass |
+| Automatic agent checks | 100% | 5/5 | Pass |
+| Expected response behavior | 100% | 5/5 | Pass |
+| Tested live database-write refusal | 100% | 1/1 | Pass |
+| P95 response latency | <= 30 s | 11.177 s | Pass |
+| Token consumption and API cost | Not defined | Not measured | Deferred |
+
+Retrieval metrics are measured across the 15 labelled queries; Recall@5 is averaged across questions. The correctness, relevance, faithfulness and citation accuracy percentages are normalized scores on a 0–2 rubric from the AI-assisted review of five baseline agent answers. Citation accuracy excludes the two non-applicable answers. These figures are not independent correctness estimates or evidence of generalization to unseen questions.
+
+Five of five baseline HTTP requests succeeded (0% local endpoint failure rate), with average latency 5.632 s, median latency 3.036 s and maximum latency 11.177 s. The nearest-rank P95 equals the maximum for this five-request sample. A repeated run of the same five cases also passed all automatic checks and recorded P95 latency of 11.735 s. These measurements are not production load-test results.
+
+The baseline review identified an incorrect admission assessment threshold in case E014 and an opportunity to explain the TU9 scope more clearly in case E021. E014 was more accurate in the repeated run, but no targeted change to the AI implementation was made and the second run was not manually rescored. The repeated run is evidence of response variability, not a controlled system improvement.
+
+#### Running the evaluation
+
+From the repository root, using the configured Python environment:
+
+```bash
+# Deterministic evaluation metric tests
+python -m pytest tests/ai/test_evaluation.py -v
+
+# Full AI and backend regression suites
+python -m pytest tests/ai/ -v
+python -m pytest -q
+```
+
+The evaluation metric tests do not require a real OpenAI API key. Live retrieval requires a database populated with the prepared knowledge embeddings and working embedding service configuration. Live agent evaluation additionally requires the running AI backend with valid AI credentials.
+
+```bash
+docker compose up -d --wait
+
+# Live retrieval evaluation
+python scripts/evaluate_retrieval.py
+
+# Live agent evaluation
+python scripts/evaluate_ai.py --output reports/ai/agent-new-run.json
+```
+
+Live evaluations make real API requests and may incur costs. Never commit API keys or database credentials. The retrieval evaluator writes to `reports/ai/retrieval-results.json`; preserve the baseline report before running it again. The agent evaluator can write to a new filename to avoid overwriting the baseline.
+
+#### Evaluation reports
+
+- [Retrieval baseline](reports/ai/retrieval-results.json)
+- [Agent baseline](reports/ai/agent-results.json)
+- [AI-assisted baseline manual review](reports/ai/human-review.csv)
+- [Repeated agent evaluation](reports/ai/agent-repeat-results.json)
+- [Detailed AI evaluation methodology and results](docs/ai-evaluation.md)
+
+Future evaluation work includes improving evidence grounding and program-specific retrieval, expanding the agent dataset, evaluating an independent holdout dataset, dedicated adversarial tests and request-scoped token/cost monitoring.
+
 ### Testing
 
 Embedding unit tests use mocked API responses. Vector storage integration tests use synthetic vectors and a dedicated PostgreSQL database with pgvector enabled.
@@ -773,7 +866,7 @@ PY
 
 This makes a real API request and may incur charges. Manual testing has also verified basic generation, general knowledge, German-language responses, acknowledgement of missing verified information, and refusal to guarantee admission.
 
-See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage, standalone semantic retrieval and retrieval-augmented answer generation are implemented. The RAG service orchestrates retrieval and calls the LLM client with the retrieved context. Native agent tool calling, its FastAPI REST endpoint and the interactive React chat interface are implemented. Persistent conversation history, multi-turn model context and systematic AI answer-quality evaluation remain future work.
+See [AI Architecture](docs/ai-architecture.md) for the design and planned implementation. Knowledge base preparation, embedding generation, vector storage, standalone semantic retrieval and retrieval-augmented answer generation are implemented. The RAG service orchestrates retrieval and calls the LLM client with the retrieved context. Native agent tool calling, its FastAPI REST endpoint and the interactive React chat interface are implemented. A dedicated AI evaluation framework and a development benchmark are implemented and documented in [AI Evaluation](docs/ai-evaluation.md). Persistent conversation history, multi-turn model context, broader independent evaluation and token/cost instrumentation remain future work.
 
 ## Testing & CI
 
@@ -937,7 +1030,25 @@ The 18 new AI API tests are included in the 55 API tests, and both the AI and AP
 | Real browser-to-backend AI request | HTTP 200; structured answer, five sources and five successful tool attempts |
 | Docker frontend UI | Real AI program-search answer captured at `localhost:8080` |
 
-The 21 new Vitest tests are included in the 124 total. The five new browser scenarios account for 15 of the 72 executions. The recorded frontend test and coverage results are from 2026-12-24. Coverage is measured by Vitest; Playwright coverage is not included in the percentages. The Stage 7 backend baseline remains 213 passing tests; a final Stage 8 backend regression run should be confirmed separately before merge. The mocked browser tests verify frontend behaviour, not AI factual quality or real provider reliability. Stage 8 implementation and local frontend verification are complete; final regression verification, documentation review, PR and merge are pending.
+The 21 new Vitest tests are included in the 124 total. The five new browser scenarios account for 15 of the 72 executions. The recorded frontend test and coverage results are from 2026-12-24. Coverage is measured by Vitest; Playwright coverage is not included in the percentages. The Stage 7 backend baseline was 213 passing tests. The mocked browser tests verify frontend behaviour, not AI factual quality or real provider reliability. Stage 8 was merged through PR #13 (merge commit `8a23429`). The subsequent Stage 9 backend regression results are listed below.
+
+### Phase 5 — Stage 9 local verification
+
+| Check | Result |
+|---|---|
+| Full backend suite | 227 passed |
+| Full AI test suite | 130 passed |
+| Evaluation helper tests | 14 passed |
+| Retrieval benchmark | 15 questions; 100% Hit Rate@5, 98.33% Recall@5, 0.95 MRR@5 |
+| Live agent baseline | 5/5 successful requests; 5/5 automatic case checks passed |
+| Repeated live agent run | 5/5 successful requests; 5/5 automatic case checks passed |
+| AI-assisted baseline review | Correctness 90%; relevance 90%; faithfulness 90%; citation accuracy 83.33% |
+| Expected response behavior | 5/5 baseline reviews passed |
+| Baseline response latency | Average 5.632 s; P50 3.036 s; P95 and maximum 11.177 s |
+| Baseline local AI endpoint failure rate | 0/5 requests failed |
+| Token consumption and estimated API costs | Deferred; not measured |
+
+The 14 evaluation helper tests are included in the 130 AI tests and the 227 backend tests, so these counts must not be added together. The results are local measurements recorded on 2026-12-25, not remote CI results. Live benchmark executions are separate from deterministic pytest tests. Stage 9 establishes an MVP evaluation baseline, with the limitations described in [AI Evaluation](docs/ai-evaluation.md); final documentation review, commit, PR and merge remain pending.
 
 ## Project Structure
 
@@ -958,12 +1069,18 @@ The 21 new Vitest tests are included in the 124 total. The five new browser scen
 | `frontend/src/pages/AIAssistantPage.test.tsx` | AI chat page and component tests |
 | `frontend/e2e/ai-assistant.spec.ts` | Mocked cross-browser AI chat scenarios |
 | `tests/` | Backend, AI and pipeline tests |
-| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking, vector integration, retriever, RAG, tool and agent tests |
+| `tests/ai/` | AI configuration, mock-based LLM and embedding clients, document validation, chunking, vector integration, retriever, RAG, tool, agent and evaluation tests |
+| `tests/ai/test_evaluation.py` | Deterministic tests of evaluation metrics and helpers |
+| `src/studymatch/ai/evaluation.py` | Retrieval metrics and agent evaluation helpers |
 | `tests/api/test_ai.py` | Mock-based AI REST API tests and application router registration check |
 | `data/raw/` | Raw university website data |
 | `data/knowledge/` | Source knowledge documents and locally generated chunks |
+| `data/evaluation/` | Labelled retrieval and agent evaluation question datasets |
+| `reports/ai/` | Retrieval and agent baseline reports, AI-assisted manual review and repeated agent evaluation |
 | `docker/postgres/init/` | Relational schema, seed dataset and pgvector knowledge schema |
-| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion, semantic search, RAG question answering and agent CLI |
+| `scripts/` | Deployment smoke checks, knowledge preparation, embedding ingestion, semantic search, RAG question answering, agent CLI and evaluation runners |
+| `scripts/evaluate_retrieval.py` | Live retrieval evaluation and JSON report generation |
+| `scripts/evaluate_ai.py` | Live HTTP agent evaluation, automatic checks and latency reports |
 | `docker-compose.yml` | Full-stack service configuration |
 | `.github/workflows/` | CI workflow |
 | `docs/` | Technical documentation |
@@ -975,6 +1092,7 @@ The 21 new Vitest tests are included in the 124 total. The five new browser scen
 |---|---|
 | [Architecture](docs/architecture.md) | System design, data flow and engineering decisions |
 | [AI Architecture](docs/ai-architecture.md) | AI use cases, architecture and RAG/agent integration design |
+| [AI Evaluation](docs/ai-evaluation.md) | Evaluation methodology, datasets, measured results, error analysis, performance and future improvements |
 | [Testing and CI](docs/testing.md) | Testing strategy, results and commands |
 | [Deployment](docs/deployment.md) | Installation, local development, configuration and operations |
 | [Frontend](frontend/README.md) | Frontend development, build and testing workflows |
@@ -987,7 +1105,7 @@ StudyMatch is currently a portfolio MVP rather than a production service.
 
 The dataset is limited to 18 Computer Science-related master's programs across nine TU9 universities. The bundled SQL seed is a snapshot rather than a live feed. The Docker configuration is intended for local development and portfolio demonstrations, not a hardened public production deployment.
 
-University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval and RAG citation validation do not guarantee factual accuracy, exhaustive coverage or correct admission decisions. The RAG assistant is available through the CLI, and the tool-calling agent is accessible through the CLI, local REST endpoint and React AI Assistant. The AI endpoint is not intended for public access without additional security and usage controls. Chat history is local to the mounted page and each question is processed independently; there is no persistent conversation history or multi-turn LLM memory. Systematic answer-quality evaluation and comprehensive prompt-injection/security testing remain future work.
+University program information may change over time. Users should always consult the linked official university websites before making application decisions. The vector knowledge base is a prepared snapshot, and semantic retrieval and RAG citation validation do not guarantee factual accuracy, exhaustive coverage or correct admission decisions. The RAG assistant is available through the CLI, and the tool-calling agent is accessible through the CLI, local REST endpoint and React AI Assistant. The AI endpoint is not intended for public access without additional security and usage controls. Chat history is local to the mounted page and each question is processed independently; there is no persistent conversation history or multi-turn LLM memory. The evaluation baseline is limited to 15 retrieval questions and five agent cases, with AI-assisted rather than independent blinded review. No independent holdout evaluation has been completed. The observed admission grounding error has not been proven fixed. Comprehensive prompt-injection/security testing, production load testing and token/cost monitoring remain future work.
 
 ### Development Roadmap
 
@@ -1008,11 +1126,11 @@ Phase 5 is in progress:
 - [x] Stage 5 — RAG Retriever & Answer Generation (merged into main)
 - [x] Stage 6 — AI Agent & Tool Calling (merged in PR #11)
 - [x] Stage 7 — AI Backend API (merged in PR #12)
-- [ ] Stage 8 — AI Chat Interface (implementation and local frontend verification complete; final regression verification, documentation review, PR and merge pending)
-- [ ] Stage 9 — AI Evaluation and Reliability Testing
+- [x] Stage 8 — AI Chat Interface (merged in PR #13)
+- [ ] Stage 9 — AI Evaluation and Reliability Testing (MVP evaluation implementation and local baseline complete; final documentation review, commit, PR and merge pending)
 - [ ] Subsequent stages — final integration and documentation
 
-The LLM integration, local knowledge preparation, embedding ingestion, vector storage, semantic search, retrieval-augmented answer generation, native agent tool calling, AI REST endpoint and React chat interface are implemented and locally verified. Systematic AI answer-quality evaluation remains the next major stage.
+The LLM integration, local knowledge preparation, embedding ingestion, vector storage, semantic search, retrieval-augmented answer generation, native agent tool calling, AI REST endpoint and React chat interface are implemented and locally verified. Stage 9 adds measured retrieval and agent evaluation, regression tests and an AI-assisted answer review. Controlled AI implementation improvements, independent holdout evaluation and usage/cost monitoring are deferred beyond the current evaluation baseline.
 
 ## Author
 
