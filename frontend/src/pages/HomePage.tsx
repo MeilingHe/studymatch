@@ -4,7 +4,8 @@ import {
   ArrowRight,
   Search,
   SlidersHorizontal,
-  Columns3
+  Columns3,
+  Bot,
 } from 'lucide-react'
 
 function HomePage() {
@@ -24,13 +25,23 @@ function HomePage() {
           Germany's nine leading technical universities.
         </p>
 
-        <Link
-          to="/programs"
-          className="button-primary hero-button"
-        >
-          Browse programs
-          <ArrowRight size={20} />
-        </Link>
+        <div className="hero-actions">
+          <Link
+            to="/programs"
+            className="button-primary hero-button"
+          >
+            Browse programs
+            <ArrowRight size={20} />
+          </Link>
+
+          <Link
+            to="/ai-assistant"
+            className="hero-ai-button"
+          >
+            <Bot size={20} aria-hidden="true" />
+            Ask the AI Assistant
+          </Link>
+        </div>
       </section>
 
       <section className="home-stats">

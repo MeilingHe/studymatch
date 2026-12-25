@@ -173,3 +173,71 @@
     padding: 0.8rem 1.2rem;
   }
 }
+
+
+/* Homepage action buttons */
+
+.hero-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.hero-actions .hero-button {
+  margin: 0;
+}
+
+.hero-ai-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 14px 22px;
+  border: 1px solid #2563eb;
+  border-radius: 8px;
+  background-color: #ffffff;
+  color: #2563eb;
+  font-weight: 600;
+  text-decoration: none;
+  transition:
+    background-color 0.2s ease,
+    border-color 0.2s ease,
+    color 0.2s ease;
+}
+
+.hero-ai-button:hover {
+  background-color: #eff6ff;
+  border-color: #1d4ed8;
+  color: #1d4ed8;
+}
+
+.hero-ai-button:focus-visible {
+  outline: 3px solid #60a5fa;
+  outline-offset: 3px;
+}
+
+/* Responsive homepage actions */
+
+@media (max-width: 600px) {
+  .hero-actions {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 12px;
+  }
+
+  .hero-actions .hero-button,
+  .hero-ai-button {
+    width: 100%;
+    box-sizing: border-box;
+    justify-content: center;
+  }
+}
+
+.hero-actions .hero-button,
+.hero-actions .hero-ai-button {
+  min-height: 56px;
+  box-sizing: border-box;
+}

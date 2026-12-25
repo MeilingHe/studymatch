@@ -16,6 +16,10 @@ function Navbar() {
           <NavLink to="/programs">
             Programs
           </NavLink>
+
+          <NavLink to="/ai-assistant">
+            AI Assistant
+          </NavLink>
         </div>
       </nav>
     </header>

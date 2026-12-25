@@ -5,6 +5,7 @@ import HomePage from './pages/HomePage'
 import ProgramListPage from './pages/ProgramListPage'
 import ProgramDetailPage from './pages/ProgramDetailPage'
 import ComparePage from './pages/ComparePage'
+import AIAssistantPage from './pages/AIAssistantPage'
 
 function App() {
   return (
@@ -21,6 +22,10 @@ function App() {
         <Route
           path="/compare"
           element={<ComparePage />}
+        />
+        <Route
+          path="/ai-assistant"
+          element={<AIAssistantPage />}
         />
       </Routes>
 
