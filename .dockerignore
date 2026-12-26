@@ -16,6 +16,7 @@ htmlcov/
 .env.*
 **/.env
 **/.env.*
+!**/.env.example
 
 frontend/
 node_modules/
@@ -27,3 +28,5 @@ data/
 
 # Baidu Cloud temporary synchronization files
 **/*.baiduyun.uploading.cfg
+
+reports/

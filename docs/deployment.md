@@ -1,6 +1,6 @@
 # StudyMatch — Installation and Deployment
 
-This guide contains detailed local deployment, development, configuration and operational instructions for the Phase 4 MVP. See the [project overview](../README.md) for a shorter Quick Start.
+This guide contains detailed local deployment, development, configuration and operational instructions for the current MVP, including the Phase 5 AI integration. See the [project overview](../README.md) for a shorter Quick Start.
 
 ## Quick Start
 
@@ -8,14 +8,14 @@ The complete application runs using three containerized services:
 
 - `frontend`: React production build served by Nginx.
 - `backend`: FastAPI served by Uvicorn.
-- `db`: PostgreSQL 17 with persistent storage.
+- `db`: PostgreSQL 17 with pgvector and persistent storage.
 
 ### Prerequisites
 
 - Git
 - Docker and Docker Compose
 
-Python and Node.js do not need to be installed locally to run the Dockerized application.
+Python and Node.js do not need to be installed locally to run the Dockerized non-AI application. Host Python 3.13 and project dependencies are required for host-side AI knowledge preparation/ingestion, evaluation and automated backend tests; Node.js 24 is used for local frontend tests/builds. An OpenAI API key is optional for non-AI browsing and required for live AI requests. See [AI Deployment](ai-deployment.md).
 
 ### 1. Clone the repository
 
@@ -38,7 +38,7 @@ Do not overwrite an existing configured `.env` file.
 
 For a new installation, configure `POSTGRES_USER`, `POSTGRES_PASSWORD` and `POSTGRES_DB` in the root `.env`. Use URL-safe local development credentials, since Compose constructs the SQLAlchemy connection URL from these values. The default published backend and frontend ports are 8000 and 8080.
 
-For an existing database volume, retain the credentials used when that volume was initialized. Changing `.env` does not change existing database roles or passwords. Keep real `.env` files out of version control.
+For an existing database volume, retain the credentials used when that volume was initialized. Changing `.env` does not change existing database roles or passwords. Keep real `.env` files out of version control. For optional live AI functionality, configure the backend environment file `src/studymatch/.env` as described in [AI Deployment](ai-deployment.md); the root Compose file handles the database settings.
 
 ### 3. Build and start the application
 
@@ -48,21 +48,23 @@ docker compose up -d --build --wait --wait-timeout 120
 docker compose ps
 ```
 
-On first startup with an empty database volume, PostgreSQL automatically executes `docker/postgres/init/01-init.sql`. This creates the tables and imports the sample dataset of nine TU9 universities and 18 master's programs. No separate database initialization or scraper commands are required.
+On first startup with an empty database volume, the pgvector-enabled PostgreSQL service automatically executes `docker/postgres/init/01-init.sql` and `02-knowledge.sql`. These create the schemas, enable the vector extension and import the sample dataset of nine TU9 universities and 18 master's programs. No separate scraper is required for ordinary program browsing. Embeddings are not generated at startup; follow [AI Deployment](ai-deployment.md) to prepare and ingest knowledge for live RAG.
 
-Existing initialized volumes are reused; the initialization script is not executed again.
+Existing initialized volumes are reused and initialization scripts are not executed again. If upgrading an older volume, back it up and apply the knowledge schema explicitly as documented in the AI guide; do not delete the volume to apply the schema.
 
 ### 4. Access the application
 
 | Service | Default address |
 |---|---|
 | Frontend | http://localhost:8080 |
+| AI Assistant | http://localhost:8080/ai-assistant |
 | FastAPI backend | http://localhost:8000 |
 | Swagger UI | http://localhost:8000/docs |
 | Health check | http://localhost:8000/health |
 | Readiness check | http://localhost:8000/ready |
 | Programs API | http://localhost:8000/api/v1/programs |
 | Universities API | http://localhost:8000/api/v1/universities |
+| AI chat API (POST) | http://localhost:8000/api/v1/ai/chat |
 | PostgreSQL | localhost:5432 |
 
 ### 5. Verify the application
@@ -80,7 +82,10 @@ Run the deployment smoke tests from the repository root:
 
 ```bash
 bash scripts/smoke-test.sh
+bash scripts/smoke-test-ai.sh
 ```
+
+Both scripts validate basic service behavior without submitting a valid AI question. The AI smoke script needs host `python3` for OpenAPI parsing. Live AI operation requires configured credentials and, for knowledge retrieval, ingested embeddings; see [AI Deployment](ai-deployment.md).
 
 ### 6. View logs and stop the application
 
@@ -148,7 +153,7 @@ docker compose down
 docker compose up -d --wait db
 ```
 
-A new volume is initialized automatically by the SQL seed file. An existing volume retains its data.
+A new volume is initialized automatically by the relational seed and vector schema SQL files. An existing volume retains its data; apply the vector schema if upgrading from an older database.
 
 ### 4. Start the backend
 
@@ -169,6 +174,8 @@ npm run dev
 ```
 
 Frontend: http://localhost:5173
+
+AI Assistant: http://localhost:5173/ai-assistant
 
 For more frontend-specific commands, see [frontend/README.md](../frontend/README.md).
 
@@ -227,6 +234,10 @@ DATABASE_URL=postgresql+psycopg://your_user:your_password@localhost:5432/studyma
 CORS_ORIGINS=["http://localhost:5173","http://127.0.0.1:5173","http://localhost:4173","http://127.0.0.1:4173"]
 ```
 
+#### AI Backend Environment Variables
+
+The AI configuration lives in `src/studymatch/.env`. Compose loads this backend file at runtime when present; its explicit service-level `DATABASE_URL` takes precedence for containers. The host Python scripts instead use the local database connection. See [AI Deployment](ai-deployment.md#2-environment-configuration) for configuration examples and knowledge installation. Keep credentials out of Git and frontend variables. Changes require backend recreation for Docker.
+
 #### Docker Compose Environment Variables
 
 | Variable | Description |
@@ -263,9 +274,9 @@ Use the same environment-file selection for subsequent Compose commands. The `--
 #### Security and Testing
 
 - Private local `.env` files are excluded from Git and Docker build contexts; public `.env.example` templates contain placeholders rather than private credentials.
-- Backend tests use an isolated in-memory SQLite database and set `APP_ENV=testing` and `DATABASE_URL` before importing the application.
+- Most backend tests use isolated in-memory SQLite. Vector integration tests use a separate PostgreSQL database with pgvector and synthetic vectors, configured by `TEST_VECTOR_DATABASE_URL`.
 - Configuration tests verify defaults, environment overrides and validation of unsupported settings without loading the local backend `.env` file.
-- GitHub Actions uses SQLite for backend tests and disposable PostgreSQL credentials for Docker and end-to-end jobs. Real credentials are not required for these checks.
+- GitHub Actions uses SQLite and an isolated PostgreSQL/pgvector database for backend tests, and disposable database credentials for Docker/E2E jobs. Stage 10 configures AI endpoint smoke and missing-credential checks. Real provider credentials are not required; live evaluations are manual operations.
 
 Run the configuration tests from the repository root:
 
@@ -302,6 +313,7 @@ docker compose logs -f backend
 - User-friendly frontend error messages for API and network failures, with retry functionality on the program list page.
 - Database session rollback on exceptions and connection pool validation using SQLAlchemy's `pool_pre_ping=True`.
 - Automated backend and frontend tests for exception handling, request logging and error messages.
+- AI route validation and bounded concurrency with safe 422/429/502/503/500 responses. Missing AI configuration does not prevent non-AI program endpoints from operating.
 
 A manual Docker database outage test verified HTTP 200 during normal operation, HTTP 503 while PostgreSQL was stopped and HTTP 200 after PostgreSQL was restored, without restarting the backend.
 
@@ -359,7 +371,7 @@ docker compose exec -T db sh -c \
   'psql -U "$POSTGRES_USER" -d studymatch_restore_test -c "SELECT COUNT(*) FROM universities;"'
 ```
 
-The restoration test completed with exit code 0 and recovered both tables, including all 18 programs and nine universities. The source database remained functional. This verifies restoration at the schema and record-count level, not an exhaustive field-by-field comparison.
+The recorded Phase 4 restoration test completed with exit code 0 and recovered both relational tables, including all 18 programs and nine universities. The source database remained functional. This verifies the earlier relational snapshot at schema and record-count level, not an exhaustive field-by-field comparison. A current backup also includes knowledge tables and stored vectors when present; restore into a pgvector-compatible database. Vector-level restoration has not been separately established by the recorded Phase 4 test.
 
 ## Deployment Verification
 
@@ -379,6 +391,10 @@ The deployment was verified on December 10, 2026 using a fresh GitHub clone of t
 
 The Docker builds reused available build cache; the database volume was newly created. The verification demonstrates reproducible local deployment, not public production hosting.
 
+### Phase 5 Stage 10 local smoke verification
+
+The recorded 2026-12-26 local run started the existing Docker stack with all three services healthy and passed both smoke scripts (four checks each, including shared health/readiness checks). The full backend suite passed 227 tests. The new CI configuration checks pgvector integration and AI behavior without credentials. Remote verification and any fresh-volume AI deployment verification are separate from these existing-stack results and must not be inferred from them.
+
 ## Troubleshooting
 
 | Problem | Suggested action |
@@ -388,6 +404,8 @@ The Docker builds reused available build cache; the database volume was newly cr
 | Port conflict | Check which local process or container is using the published port |
 | Unhealthy or exited container | Inspect `docker compose ps` and `docker compose logs --tail=100` |
 | Database authentication failure | Check credentials against those used to initialize the existing volume |
+| Missing vector extension or knowledge table | Back up the volume and follow the schema setup in [AI Deployment](ai-deployment.md) |
+| AI endpoint returns HTTP 503 | Check AI configuration and database availability; non-AI browsing should remain usable when the key is absent |
 
 Use the same Compose project name and environment-file options throughout. Do not delete the database volume as a routine troubleshooting step.
 
@@ -397,3 +415,6 @@ Use the same Compose project name and environment-file options throughout. Do no
 - [Architecture](architecture.md)
 - [Testing and CI](testing.md)
 - [Frontend development](../frontend/README.md)
+- [AI Architecture](ai-architecture.md)
+- [AI Deployment](ai-deployment.md)
+- [AI Evaluation](ai-evaluation.md)

@@ -4,11 +4,11 @@
 
 StudyMatch is a full-stack web application for discovering,
 filtering and comparing computer science-related master's
-programs at Germany's TU9 universities.
+programs at Germany's TU9 universities, with a source-backed AI Assistant.
 
 The system combines an automated data pipeline, a relational
 database, a RESTful backend API, an interactive frontend
-and automated software engineering workflows.
+a custom retrieval-augmented generation (RAG) pipeline, a native tool-calling AI agent and automated software engineering workflows.
 
 The current MVP covers 18 master's programs across all
 nine TU9 universities.
@@ -35,11 +35,14 @@ flowchart TD
     A --> B
 
     subgraph Docker["Docker Compose"]
-        E[("PostgreSQL 17")]
+        E[("PostgreSQL 17 + pgvector")]
         F["FastAPI / Uvicorn"]
         G["Nginx - Static Files and Reverse Proxy"]
         V[("Persistent PostgreSQL Volume")]
-        S["Initial SQL Seed"]
+        S["Program Seed and Knowledge Schema"]
+        AI["AI Agent and RAG Services"]
+        F --> AI
+        AI --> E
 
         F <-->|SQLAlchemy / Psycopg 3| E
         G <-->|REST API / JSON| F
@@ -52,12 +55,15 @@ flowchart TD
     H["User Browser - React / TypeScript"]
     H <-->|HTTP| G
 
+    O["External OpenAI APIs"]
+    AI <-->|Responses and embeddings| O
+
     subgraph CI["GitHub Actions CI"]
         I["Backend Tests - Pytest"]
         J["Frontend Tests - Vitest"]
         K["End-to-End Tests - Playwright"]
         L["Docker Build"]
-        M["Deployment Smoke Tests"]
+        M["Application and AI Smoke Tests"]
     end
 
     I -. Verifies .-> F
@@ -70,9 +76,7 @@ flowchart TD
 GitHub Actions represents the automated quality assurance
 workflow rather than a runtime application service.
 
-The data pipeline can be executed separately when the dataset
-needs to be refreshed. It is not required for every application
-startup.
+The data pipeline and AI knowledge preparation/embedding ingestion can be executed separately when the snapshots need to be refreshed. They are not required for every startup. AI provider calls occur only for live AI operations; ordinary program browsing and deterministic tests do not require provider credentials.
 
 ## 3. Component Responsibilities
 
@@ -81,7 +85,9 @@ startup.
 | Requests | Retrieve HTML from official university websites |
 | BeautifulSoup | Parse HTML and extract relevant program information |
 | Python Data Pipeline | Process, normalize and import university program data |
-| PostgreSQL | Store structured university and program records |
+| PostgreSQL with pgvector | Store structured university/program records and vector knowledge chunks |
+| OpenAI Python SDK | Responses API generation and native function calling; Embeddings API query and document vectors |
+| AI module | Document preparation, vector retrieval, RAG, read-only tools, agent orchestration and evaluation |
 | SQLAlchemy | Manage database access, queries and object-relational mapping |
 | Psycopg 3 | Provide PostgreSQL database connectivity |
 | FastAPI | Expose application functionality through REST endpoints |
@@ -147,16 +153,18 @@ creating unnecessary duplicates.
 
 ### 4.3 Database Initialization
 
-A SQL initialization file is provided at:
+The AI knowledge base complements the relational schema with `knowledge_chunks`, linked to `programs(id)`. The source snapshot contains 90 documents across 18 programs and was prepared into 97 chunks. Each chunk preserves source metadata and an embedding stored as a 1,536-dimensional vector. Source documents are version-controlled; generated chunks and stored embeddings are regenerated locally.
 
-`docker/postgres/init/01-init.sql`
+SQL initialization files are provided at:
+
+- `docker/postgres/init/01-init.sql` — relational schema and seed data.
+- `docker/postgres/init/02-knowledge.sql` — vector extension, knowledge schema and indexes.
 
 When PostgreSQL starts with a new database volume,
-the initialization script creates the required schema
-and imports the bundled dataset.
+both initialization scripts create the required schemas and import the bundled program dataset. The knowledge schema is created without making any embedding API requests; knowledge ingestion is a separate operation.
 
 Existing initialized volumes retain their data and do not
-execute the initialization script again.
+execute the initialization scripts again. Apply the knowledge schema explicitly to an older volume when necessary, after backing up its data (see [AI Deployment](ai-deployment.md)).
 
 This allows the application to be deployed without accessing
 university websites during startup.
@@ -174,6 +182,9 @@ data schemas, database access and application configuration.
 | `src/studymatch/db/` | Database models, connections and initialization |
 | `src/studymatch/pipeline/` | Data collection and processing |
 | `src/studymatch/core/` | Configuration, logging, middleware and error handling |
+| `src/studymatch/ai/` | LLM client, embeddings, vector retrieval, RAG, agent tools and evaluation metrics |
+| `src/studymatch/api/ai.py` | AI chat endpoint and HTTP error mapping |
+| `src/studymatch/schemas/ai.py` | AI chat request validation |
 
 The API supports:
 
@@ -184,6 +195,7 @@ The API supports:
 - Program comparison
 - University retrieval
 - Application health and database readiness checks
+- AI chat through `POST /api/v1/ai/chat`, including structured source references and tool traces
 
 Interactive API documentation is automatically generated
 through OpenAPI and Swagger UI.
@@ -220,8 +232,11 @@ The backend includes:
 - Database connection pool validation.
 - Dedicated health and readiness endpoints.
 
-The application avoids exposing internal exception
-details in API error responses.
+The application avoids exposing internal exception details in API error responses. The synchronous AI route validates input, injects a request-scoped agent service, limits active AI executions to two per backend process and reports unavailable configuration with HTTP 503. AI execution does not block ordinary program browsing when credentials are absent. A process-local concurrency limit is not a distributed rate limiter.
+
+### 5.3 AI request processing
+
+The native tool-calling agent selects from four allowlisted read-only tools: program search, details, comparison and knowledge retrieval. The application validates arguments, executes tools and validates cited source IDs before returning a response. Retrieved text is untrusted evidence. The agent can make multiple bounded model requests, but each chat question is processed independently. See [AI Architecture](ai-architecture.md) for the detailed AI data flow and safeguards.
 
 ## 6. Frontend Architecture
 
@@ -247,6 +262,8 @@ The frontend provides:
 - Side-by-side comparison of up to three programs.
 - Loading, error and empty states.
 - Retry functionality for failed program list requests.
+- AI Assistant at `/ai-assistant`, with Markdown answers, validated source links, expandable tool traces, example questions and loading/error states.
+- Independent chat questions and temporary React state; no persisted history or multi-turn LLM context.
 
 In the Docker deployment, Vite builds the React application
 into static assets that are served by Nginx.
@@ -265,7 +282,7 @@ Docker Compose.
 |---|---|---|
 | Frontend | React production build / Nginx | 8080 |
 | Backend | FastAPI / Uvicorn | 8000 |
-| Database | PostgreSQL 17 | 5432 |
+| Database | PostgreSQL 17 with pgvector | 5432 |
 
 The services communicate through a shared Docker network.
 
@@ -274,7 +291,7 @@ interface for local development and portfolio demonstrations.
 
 ### 7.2 Service Startup
 
-The database and backend have dedicated health checks.
+The database and backend have dedicated health checks. The frontend is also health-checked in the current Compose deployment.
 
 ```mermaid
 flowchart TD
@@ -317,7 +334,7 @@ Database backup and restoration have been verified using
 
 ## 8. Testing Architecture
 
-Isolated backend tests use SQLite and frontend tests use mocked API responses through MSW. Full-stack Playwright tests exercise the Docker deployment with PostgreSQL. GitHub Actions coordinates automated testing and build checks; it is not part of the runtime request flow.
+Most isolated backend tests use SQLite. A dedicated PostgreSQL/pgvector test database exercises real vector insertion and retrieval with synthetic vectors. Frontend tests use mocked API responses through MSW or mocks, and Playwright exercises the Docker deployment while intercepting AI chat requests. GitHub Actions coordinates automated testing and build checks; it is not part of the runtime request flow. Live model/embedding evaluation is separate. Stage 10 configures a pgvector CI service and AI smoke checks, including missing-credential behavior; remote verification of these changes is pending.
 
 For test levels, verified results, execution commands and the CI workflow, see [Testing Documentation](testing.md).
 
@@ -341,6 +358,9 @@ behind the current implementation.
 | Centralized logging and error handling | Improves debugging, maintainability and failure transparency |
 | Persistent Docker volume | Preserves database records independently of application container lifecycles |
 | Bundled SQL seed dataset | Enables deployment without scraping university websites during startup |
+| pgvector in existing PostgreSQL | Keeps structured data, embeddings and source metadata in the same database |
+| Native SDK and read-only tool registry | Explicit tool schemas and bounded execution without a separate agent orchestration framework |
+| Separate live evaluation | Keeps automated CI deterministic and avoids paid provider dependence |
 
 ## 10. Limitations and Trade-offs
 
@@ -358,23 +378,18 @@ The current architecture has the following limitations:
 - SQLite tests do not cover every PostgreSQL-specific behavior.
 - The Docker deployment is designed for local use rather
   than hardened public production hosting.
-- Deployment smoke tests verify endpoint availability
-  rather than exhaustive application correctness.
+- Deployment smoke tests verify endpoint availability rather than exhaustive application correctness.
+- AI answers and retrieval can be incomplete or incorrect despite source identifier validation.
+- AI uses a third-party provider; questions and relevant evidence are sent to that provider.
+- Independent holdout evaluation, comprehensive adversarial safety tests, usage/cost monitoring and production hardening are deferred.
 
 These limitations reflect the intended scope of the MVP.
 
 ## 11. Future Architecture Evolution
 
-The next planned development phase is:
+Phase 5 AI integration is implemented: a configurable LLM client, source-backed knowledge preparation and embeddings, standalone RAG, a native agent, FastAPI chat endpoint, React Assistant and a measured evaluation baseline. Final Stage 10 deployment/CI verification and documentation are in progress.
 
-**Phase 5 — AI Agent & RAG Integration**
-
-Future development will explore AI-assisted access to
-university program information while preserving the existing
-backend, frontend, database and engineering foundations.
-
-The AI architecture and its technology choices will be
-documented after implementation and verification.
+Potential future work includes retrieval and grounding improvements, broader independently evaluated datasets, multi-turn conversation support, stronger adversarial testing and operational usage controls. These are not requirements for the current portfolio MVP.
 
 ## 12. Related Documentation
 
@@ -385,3 +400,6 @@ documented after implementation and verification.
 - [Deployment Smoke Tests](../scripts/smoke-test.sh)
 - [Testing Documentation](testing.md)
 - [Deployment Documentation](deployment.md)
+- [AI Architecture](ai-architecture.md)
+- [AI Deployment](ai-deployment.md)
+- [AI Evaluation](ai-evaluation.md)
